@@ -9,6 +9,7 @@ import AppShellCore
 import Combine
 import SettingsKit
 import SwiftUI
+import TelemetryKit
 import UpdaterKit
 
 // MARK: - Panes
@@ -113,6 +114,7 @@ final class AppWindows: NSObject, NSWindowDelegate {
 
     func showSettings(_ pane: SettingsPane? = nil) {
         if let pane { SettingsRouter.shared.pane = pane; SettingsRouter.shared.profile = nil }
+        Usage.featureOpened("settings_window", ["pane": .string(SettingsRouter.shared.pane.rawValue)])
         if settingsWindow == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 750, height: 580),
                              styleMask: [.titled, .closable, .miniaturizable],

@@ -9,7 +9,7 @@ let package = Package(
         .macOS(.v13)
     ],
     dependencies: [
-        // Shared updater / About / Settings shell, a git submodule (git submodule update --init).
+        // Shared updater / About / Settings shell / usage analytics, a git submodule (git submodule update --init).
         .package(path: "Vendor/app-shell"),
     ],
     targets: [
@@ -20,6 +20,7 @@ let package = Package(
                 .product(name: "UpdaterKit", package: "app-shell"),
                 .product(name: "AboutKit", package: "app-shell"),
                 .product(name: "SettingsKit", package: "app-shell"),
+                .product(name: "TelemetryKit", package: "app-shell"),
             ],
             path: "Sources/Padlet",
             // Info.plist and the icon are copied into the .app by build.sh, not SPM.

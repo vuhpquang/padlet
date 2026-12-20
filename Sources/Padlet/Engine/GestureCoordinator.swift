@@ -14,6 +14,7 @@
 import AppKit
 import Combine
 import Foundation
+import TelemetryKit
 
 final class GestureCoordinator: DeviceMonitorDelegate {
 
@@ -158,6 +159,7 @@ final class GestureCoordinator: DeviceMonitorDelegate {
         let action = Preferences.shared.action(for: slot, frontmostBundleID: frontmostBundleID.value)
         guard action != .none else { return }
         Log.info("\(slot.rawValue) → \(action.displayName)")
+        Usage.featureOpened(Usage.gestureID(slot), ["action": .string(Usage.actionKind(action))])
         ActionExecutor.shared.execute(action)
     }
 }

@@ -7,6 +7,7 @@
 // Also restarts the engine around sleep/wake (device handles and event taps go stale).
 
 import AppShellCore
+import TelemetryKit
 import UpdaterKit
 import AboutKit
 import AppKit
@@ -21,6 +22,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cancellables: Set<AnyCancellable> = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // First, so `app_launched` is recorded and the snapshot's Updates pane shows the Privacy switch
+        // (DEBUG builds send nothing).
+        MainActor.assumeIsolated { Telemetry.configurePadlet() }
+
         #if DEBUG
         if PanelSnapshot.runIfRequested() { return }
         #endif
@@ -82,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Onboarding
 
     func showOnboarding() {
+        Usage.featureOpened("onboarding")
         if onboarding == nil {
             onboarding = OnboardingWindowController { [weak self] in
                 Preferences.shared.general.onboardingCompleted = true
@@ -116,6 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 GlobalHotKey.shared.register(combo) {
                     let prefs = Preferences.shared
                     prefs.flags.masterEnabled.toggle()
+                    Usage.featureOpened("toggle_hotkey")
                     TrackpadHaptics.shared.tick(deviceID: nil)
                     Log.info("Hotkey: Padlet \(prefs.flags.masterEnabled ? "on" : "off")")
                 }

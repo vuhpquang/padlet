@@ -102,8 +102,13 @@ Requires macOS 13 Ventura or later and a Force Touch trackpad (built-in or Magic
 ## Privacy
 
 Padlet only reads trackpad contact positions and pressure, plus whether a key was pressed
-(not which key) for the typing guard. It never sees your screen or what you type. The only
-network request is the update check to the GitHub Releases API.
+(not which key) for the typing guard. It never sees your screen or what you type. It talks to two
+servers: the GitHub Releases API for the update check, and `pulse.vuhpquang.com` for anonymous
+usage data — app launches, updates and which features are used (e.g. `edge_volume`,
+`gesture_three_finger_tap`, at most once per feature every 10 minutes), with a random install id,
+the app and macOS version, Mac model, locale, time zone and screen size; the server derives a
+city-level location and never stores the IP address. Never your keystrokes, apps, URLs, text or
+commands. Turn it off in Settings → Updates → **Share anonymous usage data**.
 
 ## Development
 

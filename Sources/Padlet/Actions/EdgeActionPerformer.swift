@@ -38,6 +38,7 @@ final class EdgeActionPerformer {
         switch event {
         case .slideBegan(let function, let anchor):
             begin(function)
+            if function != .off { Usage.featureOpened(Usage.edgeID(function)) }
             if let anchor = anchor { CursorFreezer.shared.freeze(at: anchor) }
 
         case .slid(let function, let delta, let fine):
@@ -50,6 +51,7 @@ final class EdgeActionPerformer {
 
         case .mediaSwipe(let forward, let restore):
             MediaKeys.post(forward ? .next : .previous)
+            Usage.featureOpened("edge_media_swipe")
             if let p = restore { CGWarpMouseCursorPosition(p) }
             tick()
 
@@ -64,6 +66,7 @@ final class EdgeActionPerformer {
 
         case .switcherMoved(let offset):
             AppSwitcher.shared.select(offset: offset)
+            Usage.featureOpened("edge_app_switcher")     // the first move shows the strip
             tick()
 
         case .switcherEnded(let commit):
@@ -72,10 +75,12 @@ final class EdgeActionPerformer {
 
         case .doubleTap(.muteCorner):
             toggleMute()
+            Usage.featureOpened("edge_mute_corner")
             tick()
 
         case .doubleTap(.mediaStrip):
             MediaKeys.post(.play)
+            Usage.featureOpened("edge_media_play_pause")
             tick()
 
         case .armClickSuppressor:

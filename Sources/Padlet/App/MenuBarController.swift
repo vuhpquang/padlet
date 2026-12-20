@@ -117,6 +117,7 @@ final class MenuBarController: NSObject {
         let event = NSApp.currentEvent
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             popover.performClose(nil)
+            Usage.featureOpened("quick_menu")
             statusItem.menu = menu        // attach just long enough to pop it up
             sender.performClick(nil)
             statusItem.menu = nil
@@ -132,6 +133,7 @@ final class MenuBarController: NSObject {
         if let page = page { PanelRouter.shared.page = page }
         guard let button = statusItem.button else { return }
         if !popover.isShown {
+            Usage.featureOpened("menu_bar_panel")
             NSApp.activate(ignoringOtherApps: true)
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()

@@ -14,6 +14,7 @@ final class PermissionsManager {
 
     /// Shows the system "would like to control this computer" prompt.
     func requestAccessibilityPermission() {
+        Usage.featureOpened("accessibility_prompt")
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         AXIsProcessTrustedWithOptions(options)
     }
@@ -22,6 +23,7 @@ final class PermissionsManager {
     /// was made for a differently signed build: it still shows as on, but macOS ignores it
     /// and won't let you remove it.
     func resetAndRequest() {
+        Usage.featureOpened("accessibility_reset")
         guard let bundleID = Bundle.main.bundleIdentifier else { return }
         DispatchQueue.global(qos: .userInitiated).async {
             for service in ["Accessibility", "PostEvent"] {

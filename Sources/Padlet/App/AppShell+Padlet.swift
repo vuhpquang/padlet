@@ -6,6 +6,7 @@ import AboutKit
 import AppKit
 import AppShellCore
 import Combine
+import TelemetryKit
 import UpdaterKit
 
 extension AppIdentity {
@@ -53,4 +54,12 @@ extension Updater {
 extension WhatsNewTracker {
     /// "What's New in X" in Padlet's menus once after an update (menu bar app: no window opens by itself).
     @MainActor static let shared = WhatsNewTracker(app: .padlet)
+}
+
+extension Telemetry {
+    /// Anonymous usage events to Pulse as source "padlet" (the App Depot slug): app launches, updates and
+    /// `feature_opened` (App/Usage.swift). The switch is Settings → Updates → Privacy.
+    @MainActor static func configurePadlet() {
+        configure(source: "padlet", identity: .padlet)
+    }
 }

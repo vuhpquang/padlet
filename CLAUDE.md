@@ -9,7 +9,7 @@ Bundle ID `com.vuhpquang.padlet`, macOS 13+, universal binary.
 
 ```bash
 swift build                       # debug build
-swift test                        # 91 unit tests: recognizers, actions, window geometry, settings
+swift test                        # 95 unit tests: recognizers, actions, window geometry, settings, usage ids
 ./build.sh                        # release .app + styled DMG in build/
 scripts/release.sh X.Y.Z [notes.md]   # full release (see below)
 DRY_RUN=1 scripts/release.sh X.Y.Z    # build + verify only, reverts the version bump
@@ -31,7 +31,12 @@ AppKit/side effects so they stay testable), `Engine/` (GestureCoordinator), `Act
 Self-update, About, What's New and the Settings window shell come from **app-shell**
 (`Vendor/app-shell`, a git submodule pinned by commit; `.package(path:)`). Padlet's values for it live
 in `App/AppShell+Padlet.swift` (`AppIdentity.padlet`, `Updater.shared`, `WhatsNewTracker.shared`, an
-adapter over `Preferences.general` so the update keys stay). Fresh clone: `git submodule update --init`
+adapter over `Preferences.general` so the update keys stay, `Telemetry.configurePadlet()`). Usage analytics
+(TelemetryKit → Pulse, source `padlet`, hub rule `.claude/rules/pulse.md`): `App/Usage.swift` sends
+`feature_opened` with ids like `gesture_<slot>`, `edge_<function>`, `edge_app_switcher`, `settings_window`,
+`menu_bar_panel`, `onboarding`, throttled to one per id per 10 min; props never carry user content (keys,
+apps, URLs, text, commands). Switch: Settings → Updates → Privacy. DEBUG sends nothing
+(`APPSHELL_TELEMETRY_LOG=1` prints). Fresh clone: `git submodule update --init`
 (build.sh / release.sh do it). Change shared code in `vuhpquang/app-shell`, then
 `git -C Vendor/app-shell pull` here and commit the pointer (hub rule `.claude/rules/app-shell.md`).
 `scripts/`: icon, DMG background, dmgbuild settings, release. `packaging/`: DMG art,
