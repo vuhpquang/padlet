@@ -147,9 +147,13 @@ final class MenuBarController: NSObject {
         button.image = MenuBarIcon.image(enabled: enabled)
         button.appearsDisabled = !enabled
         button.contentTintColor = permissionMissing ? .systemOrange : nil
-        button.toolTip = enabled
-            ? "Padlet — click for controls, right-click for quick switches"
-            : "Padlet — all gestures are off"
+        // No hover tooltip: macOS leaves it on screen after the pointer leaves, and it covers the
+        // desktop. The same text is exposed to VoiceOver as help instead.
+        button.toolTip = nil
+        button.setAccessibilityLabel("Padlet")
+        button.setAccessibilityHelp(enabled
+            ? "Click for controls, right-click for quick switches"
+            : "All gestures are off")
     }
 
     // MARK: - Permission warning
