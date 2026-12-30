@@ -9,11 +9,12 @@ Bundle ID `com.vuhpquang.padlet`, macOS 13+, universal binary.
 
 ```bash
 swift build                       # debug build
-swift test                        # 95 unit tests: recognizers, actions, window geometry, settings, usage ids
+swift test                        # unit tests: recognizers, actions, window geometry, settings, usage ids, motion
 ./build.sh                        # release .app + styled DMG in build/
 scripts/release.sh X.Y.Z [notes.md]   # full release (see below)
 DRY_RUN=1 scripts/release.sh X.Y.Z    # build + verify only, reverts the version bump
 PADLET_SNAPSHOT=/tmp/shots .build/debug/Padlet   # render every screen (light+dark) to PNG
+                                  # (+ PADLET_REDUCE_MOTION=1|0 forces Reduce Motion on/off, DEBUG only)
 PADLET_SWITCHER_DEMO=/tmp/shots .build/debug/Padlet  # show the live glass app switcher, capture it
 PADLET_UPDATE_DRYRUN=1 APPSHELL_PRETEND_VERSION=0.0.1 .build/debug/Padlet  # check → download → verify, no install
 log stream --predicate 'subsystem == "com.vuhpquang.padlet"'
@@ -45,6 +46,7 @@ Homebrew cask source.
 ## UI surfaces
 
 Design system: `DESIGN.md` (look, tokens, components, render recipe, known gaps). Read it before UI work.
+Animate only through `UI/Motion.swift` (follows Reduce Motion); `MotionTests` fails on anything else.
 
 - Menu bar panel (`UI/PanelView.swift`, left click): quick controls in Padlet's own card style
   (`EdgeControlsSection`, `GesturesSection`, `EdgeBehaviorSection`, `GeneralSection`,

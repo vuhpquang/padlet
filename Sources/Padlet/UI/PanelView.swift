@@ -23,7 +23,7 @@ final class PanelRouter: ObservableObject {
     @Published var page: PanelPage = .main
 
     func go(_ page: PanelPage) {
-        withAnimation(.easeInOut(duration: 0.15)) { self.page = page }
+        Motion.perform(.layout) { self.page = page }
     }
 }
 
@@ -808,7 +808,7 @@ struct LevelsCard: View {
                     Capsule()
                         .fill(LinearGradient(colors: [color.opacity(0.7), color], startPoint: .bottom, endPoint: .top))
                         .frame(height: geo.size.height * CGFloat(value ?? 0))
-                        .animation(.easeOut(duration: 0.2), value: value)
+                        .motion(.level, value: value)
                 }
             }
             .frame(width: 5)

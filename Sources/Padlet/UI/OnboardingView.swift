@@ -62,8 +62,7 @@ struct OnboardingView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
-                                    removal: .move(edge: .leading).combined(with: .opacity)))
+            .motionPageTransition()
 
             HStack {
                 if step > 0 {
@@ -86,6 +85,7 @@ struct OnboardingView: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
             }
+            .motionStillWhenReduced()   // the step dots stretch and shift
             .padding(.horizontal, 28)
             .padding(.bottom, 22)
         }
@@ -98,7 +98,7 @@ struct OnboardingView: View {
     }
 
     private func advance(to newStep: Int) {
-        withAnimation(.easeInOut(duration: 0.25)) { step = min(max(newStep, 0), 2) }
+        Motion.perform(.page) { step = min(max(newStep, 0), 2) }
     }
 }
 
@@ -212,7 +212,7 @@ private struct PermissionStep: View {
         .onReceive(timer) { _ in
             let now = PermissionsManager.isAccessibilityGranted()
             if now && !granted {
-                withAnimation { granted = true }
+                Motion.perform(.feedback) { granted = true }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: onGranted)
             }
         }
@@ -286,7 +286,7 @@ private struct TryItStep: View {
                 }
             }
             .font(.system(size: 13, weight: .medium))
-            .animation(.easeOut, value: watcher.lastFunction)
+            .motion(.feedback, value: watcher.lastFunction)
 
             Text("Also: double-tap the top-right corner to mute · swipe the bottom edge to skip songs · everything lives in the menu bar.")
                 .font(.system(size: 11.5))
@@ -314,13 +314,14 @@ private struct TryItStep: View {
     }
 }
 
-/// A trackpad drawing with a fingertip gliding up and down each active edge.
+/// A trackpad drawing with a fingertip gliding up and down each active edge. With Reduce Motion the
+/// fingertip stands still at the end of its slide, with the path behind it as fading prints.
 struct TrackpadIllustration: View {
     let left: EdgeFunction
     let right: EdgeFunction
     var active: EdgeFunction?
 
-    @State private var phase = false
+    @ObservedObject private var motion = Motion.shared
 
     var body: some View {
         GeometryReader { geo in
@@ -334,8 +335,8 @@ struct TrackpadIllustration: View {
                 strip(left, x: 14, h: h)
                 strip(right, x: w - 14, h: h)
 
-                if left != .off { finger(x: 14, h: h, reversed: true) }
-                if right != .off { finger(x: w - 14, h: h, reversed: false) }
+                if left != .off { finger(x: 14, h: h, startsUp: true) }
+                if right != .off { finger(x: w - 14, h: h, startsUp: false) }
 
                 // Quick-mute corner + media strip hints
                 Circle().strokeBorder(Color.red.opacity(0.6), lineWidth: 1.5)
@@ -345,9 +346,6 @@ struct TrackpadIllustration: View {
                     .frame(width: w * 0.45, height: 5)
                     .position(x: w / 2, y: h - 10)
             }
-        }
-        .onAppear {
-            withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { phase = true }
         }
     }
 
@@ -367,13 +365,39 @@ struct TrackpadIllustration: View {
             )
     }
 
-    private func finger(x: CGFloat, h: CGFloat, reversed: Bool) -> some View {
-        let top = 40.0, bottom = h - 40
-        let up = phase != reversed
-        return Circle()
+    /// Two views, not one with a flag: leaving the gliding one ends its endless animation.
+    @ViewBuilder
+    private func finger(x: CGFloat, h: CGFloat, startsUp: Bool) -> some View {
+        let from = startsUp ? 40 : h - 40, to = startsUp ? h - 40 : 40
+        if motion.isReduced {
+            ForEach(0..<4) { i in
+                let t = CGFloat(i) / 3
+                Fingertip().opacity(0.25 + 0.75 * t).position(x: x, y: from + (to - from) * t)
+            }
+        } else {
+            GlidingFingertip(x: x, from: from, to: to)
+        }
+    }
+}
+
+private struct GlidingFingertip: View {
+    let x: CGFloat
+    let from: CGFloat
+    let to: CGFloat
+    @State private var arrived = false
+
+    var body: some View {
+        Fingertip()
+            .position(x: x, y: arrived ? to : from)
+            .onAppear { Motion.perform(.demo) { arrived = true } }
+    }
+}
+
+private struct Fingertip: View {
+    var body: some View {
+        Circle()
             .fill(Color.primary.opacity(0.22))
             .overlay(Circle().strokeBorder(Color.primary.opacity(0.35), lineWidth: 1))
             .frame(width: 22, height: 22)
-            .position(x: x, y: up ? top : bottom)
     }
 }

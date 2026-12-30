@@ -100,7 +100,7 @@ struct IconBadge: View {
                 .foregroundColor(filled ? .white : .primary.opacity(0.75))
         }
         .frame(width: 28, height: 28)
-        .animation(.easeOut(duration: 0.15), value: filled)
+        .motion(.state, value: filled)
     }
 }
 
@@ -167,7 +167,7 @@ struct SettingRow<Trailing: View>: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 if let expanded = expanded {
-                    withAnimation(.easeInOut(duration: 0.15)) { expanded.wrappedValue.toggle() }
+                    Motion.perform(.layout) { expanded.wrappedValue.toggle() }
                 }
             }
             Spacer(minLength: 8)
@@ -181,7 +181,7 @@ struct DisclosureChevron: View {
 
     var body: some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.15)) { expanded.toggle() }
+            Motion.perform(.layout) { expanded.toggle() }
         } label: {
             Image(systemName: "chevron.down")
                 .font(.system(size: 9, weight: .bold))

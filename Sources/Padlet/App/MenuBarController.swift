@@ -67,7 +67,7 @@ final class MenuBarController: NSObject {
         hosting.sizingOptions = [.preferredContentSize]
         popover.contentViewController = hosting
         popover.behavior = .transient
-        popover.animates = true
+        Motion.shared.drive(popover).store(in: &cancellables)
     }
 
     private func setupMenu() {

@@ -2,7 +2,7 @@
 name: Padlet
 platform: macos
 appearance: light+dark
-tokens: Sources/Padlet/UI/Components.swift; Vendor/app-shell/Sources/AppShellCore/ShellTokens.swift
+tokens: Sources/Padlet/UI/Components.swift; Sources/Padlet/UI/Motion.swift; Vendor/app-shell/Sources/AppShellCore/ShellTokens.swift
 dials:
   variance: 2              # stock macOS: a Control Center–style list, grouped Settings forms
   motion: 2                # short ease-out state changes (0.12–0.15 s), nothing choreographed
@@ -57,7 +57,7 @@ The token source is the `Theme` enum in `Sources/Padlet/UI/Components.swift`, pl
 | Spacing | literals: 16 pt panel side padding, 12 pt row icon gap, 40 pt sub-row indent | `PanelView`, `Components` (not tokens — see gaps) |
 | Radii | Card 14, levels/profile tiles 10–12, onboarding 12/18, quick menu 6; switcher derives cell radius from the outer one (concentric) | literals, all `.continuous` |
 | Fills | `Color.primary.opacity(0.05–0.09)` for neutral wells, borders `0.07` | literals |
-| Durations | `easeOut 0.15` badge fill, `easeInOut 0.15` disclosure, `easeOut 0.12` switcher selection | literals |
+| Durations and curves | one per purpose: `page`, `layout`, `state`, `feedback`, `level`, `selection`, `demo` | `Motion.Kind` (`UI/Motion.swift`) |
 
 ## 4. Typography
 
@@ -103,9 +103,24 @@ All in `Sources/Padlet/UI/Components.swift` unless noted.
 
 ## 8. Motion
 
-Small, functional, ease-out: badge fill 0.15 s, disclosure chevron rotation 0.15 s, switcher selection
-0.12 s. The switcher drops its animation when Reduce Motion is on. Padlet has **no global animation
-switch** (see gaps). The system volume/brightness bezel (OSD) is the feedback while sliding an edge.
+Small, functional, ease-out. Every animation goes through one switch, `Motion` (`UI/Motion.swift`), which
+follows macOS's Reduce Motion live. Views name what moves, never a duration or curve:
+`Motion.perform(.layout) { … }`, `.motion(.state, value:)`, `.motionPageTransition()`.
+
+| `Motion.Kind` | Used by | Normal | Reduce Motion |
+|---|---|---|---|
+| `page` | onboarding steps | slide + fade, 0.25 s | cross-fade in place, 0.15 s; the step dots jump |
+| `layout` | disclosures, panel pages | 0.15 s | instant |
+| `state` | badge fill | 0.15 s colour fade | the same fade (nothing moves) |
+| `feedback` | permission granted, "Nice! Volume 54%" | ease-out | 0.15 s fade |
+| `level` | the levels card's meters | 0.2 s | instant |
+| `selection` | app switcher highlight | 0.12 s | instant |
+| `demo` | fingertips on the onboarding trackpad | glide, 1.4 s, endless | still, the slide drawn as fading prints |
+
+The menu bar popover's own pop and resize follow the switch too (`Motion.drive`). A new animation picks a
+kind or adds one with its reduced form: nothing travels, grows or loops when reduced. `MotionTests` fails on any
+`withAnimation`, `.animation(`, `.transition(`, Core Animation or `NSAnimationContext` outside `Motion.swift`.
+Windows opening and the system volume/brightness bezel (OSD), the feedback while sliding an edge, are macOS's own.
 
 ## 9. States
 
@@ -141,6 +156,7 @@ From `projects/padlet`:
 ```bash
 swift build
 PADLET_SNAPSHOT=<dir> .build/debug/Padlet     # every screen, light + dark, then exits
+PADLET_REDUCE_MOTION=1 PADLET_SNAPSHOT=<dir> .build/debug/Padlet   # the same with Reduce Motion forced on (0 = off)
 PADLET_SWITCHER_DEMO=<dir> .build/debug/Padlet  # the live glass switcher (shows on screen briefly)
 ```
 
@@ -151,11 +167,9 @@ launch or replace `/Applications/Padlet.app` to check UI.
 
 ## 12. Known gaps
 
-- **Spacing, radii, fills and durations are literals** in views (≈ 61 fixed font sizes, 23
+- **Spacing, radii and fills are literals** in views (≈ 61 fixed font sizes, 23
   `.opacity(0.0x)` fills, radii 6/10/12/14/18). Promote to `Theme` tokens when touching a view; don't
   add more literals.
-- **No app-wide animation switch**; only the switcher checks Reduce Motion. Badge/disclosure
-  animations ignore it.
 - **Onboarding page 1 is a row of three equal feature cards** (Edge Controls, Gestures, App Profiles)
   on a centred welcome — reads as a template; a candidate for `design-directions` if onboarding is
   revisited.

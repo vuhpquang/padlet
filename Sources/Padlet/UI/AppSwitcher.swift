@@ -189,11 +189,7 @@ struct AppSwitcherView: View {
         }
         .padding(Self.outerPadding)
         .modifier(SwitcherBackground(radius: Self.outerRadius, style: background))
-        .animation(Self.reduceMotion ? nil : .easeOut(duration: 0.12), value: model.selected)
-    }
-
-    private static var reduceMotion: Bool {
-        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        .motion(.selection, value: model.selected)
     }
 }
 
