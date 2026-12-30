@@ -1,6 +1,7 @@
 // UI/OnboardingView.swift
-// First-launch welcome: 1) what Padlet does  2) Accessibility permission (watched live,
-// advances by itself once granted)  3) try an edge slide, with a live readout.
+// First-launch welcome: 1) what Padlet does, a short film (`WelcomeFilm`, drawn by `WelcomeStage`)
+// 2) Accessibility permission (watched live, advances by itself once granted)  3) try an edge slide,
+// with a live readout.
 
 import AppKit
 import Combine
@@ -18,22 +19,28 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     }
 
     func show() {
-        if window == nil {
-            let view = OnboardingView { [weak self] in self?.close() }
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 470),
-                             styleMask: [.titled, .closable, .fullSizeContentView],
-                             backing: .buffered, defer: false)
-            w.titlebarAppearsTransparent = true
-            w.titleVisibility = .hidden
-            w.isMovableByWindowBackground = true
-            w.contentView = NSHostingView(rootView: view)
-            w.isReleasedWhenClosed = false
-            w.delegate = self
-            w.center()
-            window = w
-        }
+        if window == nil { window = makeWindow() }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    func makeWindow() -> NSWindow {
+        let view = OnboardingView { [weak self] in self?.close() }
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 470),
+                         styleMask: [.titled, .closable, .fullSizeContentView],
+                         backing: .buffered, defer: false)
+        w.titlebarAppearsTransparent = true
+        w.titleVisibility = .hidden
+        w.isMovableByWindowBackground = true
+        // Up to the top edge, under the title bar: by default the page starts below it, which makes the window
+        // 28 pt taller than its content and cuts the close-ups off at the top.
+        let hosting = NSHostingView(rootView: view.ignoresSafeArea())
+        hosting.sizingOptions = []
+        w.contentView = hosting
+        w.isReleasedWhenClosed = false
+        w.delegate = self
+        w.center()
+        return w
     }
 
     func close() {
@@ -51,12 +58,14 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
 struct OnboardingView: View {
     let finish: () -> Void
     @State var step = 0
+    /// Page one's film; nil until the page appears and starts it.
+    @State var film: MotionClock?
 
     var body: some View {
         VStack(spacing: 0) {
             Group {
                 switch step {
-                case 0: WelcomeStep()
+                case 0: WelcomeStep(film: $film)
                 case 1: PermissionStep(onGranted: { advance(to: 2) })
                 default: TryItStep()
                 }
@@ -68,14 +77,8 @@ struct OnboardingView: View {
                 if step > 0 {
                     Button("Back") { advance(to: step - 1) }
                         .buttonStyle(.borderless)
-                }
-                Spacer()
-                HStack(spacing: 7) {
-                    ForEach(0..<3) { i in
-                        Capsule()
-                            .fill(i == step ? Theme.accent : Color.primary.opacity(0.15))
-                            .frame(width: i == step ? 18 : 7, height: 7)
-                    }
+                } else {
+                    playAgain
                 }
                 Spacer()
                 Button(step == 2 ? "Done" : "Continue") {
@@ -85,7 +88,7 @@ struct OnboardingView: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
             }
-            .motionStillWhenReduced()   // the step dots stretch and shift
+            .overlay(dots)
             .padding(.horizontal, 28)
             .padding(.bottom, 22)
         }
@@ -97,7 +100,40 @@ struct OnboardingView: View {
         )
     }
 
+    private var dots: some View {
+        HStack(spacing: 7) {
+            ForEach(0..<3) { i in
+                Capsule()
+                    .fill(i == step ? Theme.accent : Color.primary.opacity(0.15))
+                    .frame(width: i == step ? 18 : 7, height: 7)
+            }
+        }
+        .motionStillWhenReduced()   // they stretch and shift
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Step \(step + 1) of 3")
+        .accessibilityAddTraits(.isStaticText)
+    }
+
+    /// Only once the film rests: before that there is nothing to see again.
+    private var playAgain: some View {
+        let rests = film == .ended
+        return Button { film = .playing(since: Date()) } label: {
+            Image(systemName: "arrow.counterclockwise")
+                .font(.system(size: 13, weight: .medium))
+                .frame(width: 28, height: 28, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .help("Play again")
+        .accessibilityLabel("Play again")
+        .disabled(!rests)
+        .opacity(rests ? 1 : 0)
+        .accessibilityHidden(!rests)
+        .motion(.feedback, value: rests)
+    }
+
     private func advance(to newStep: Int) {
+        if newStep == 0 { film = .ended }   // coming back: the whole picture at once, not the film again
         Motion.perform(.page) { step = min(max(newStep, 0), 2) }
     }
 }
@@ -105,57 +141,17 @@ struct OnboardingView: View {
 // MARK: - Step 1: Welcome
 
 private struct WelcomeStep: View {
-    var body: some View {
-        VStack(spacing: 16) {
-            Image(nsImage: padletIcon)
-                .resizable()
-                .frame(width: 96, height: 96)
-                .shadow(color: .black.opacity(0.2), radius: 10, y: 5)
-                .padding(.top, 34)
-            VStack(spacing: 6) {
-                Text("Welcome to Padlet")
-                    .font(.system(size: 28, weight: .bold))
-                Text("Your trackpad, with a few more tricks.")
-                    .font(.system(size: 15))
-                    .foregroundColor(.secondary)
-            }
-            HStack(spacing: 12) {
-                FeatureTile(symbol: "rectangle.portrait.lefthalf.inset.filled", color: Theme.color(for: .volume),
-                            title: "Edge Controls", text: "Slide along an edge for volume or brightness.")
-                FeatureTile(symbol: "hand.raised.fingers.spread.fill", color: Theme.accent,
-                            title: "Gestures", text: "Three- and four-finger taps, force-click corners.")
-                FeatureTile(symbol: "square.stack.3d.up.fill", color: Theme.color(for: .zoom),
-                            title: "App Profiles", text: "Different actions in different apps.")
-            }
-            .padding(.horizontal, 28)
-            .padding(.top, 8)
-            Spacer()
-        }
-    }
-}
-
-private struct FeatureTile: View {
-    let symbol: String
-    let color: Color
-    let title: String
-    let text: String
+    @Binding var film: MotionClock?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: symbol)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundColor(color)
-                .frame(width: 24, height: 22, alignment: .leading)
-            Text(title).font(.system(size: 13, weight: .semibold))
-            Text(text)
-                .font(.system(size: 11.5))
-                .foregroundColor(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+        MotionFilm(full: WelcomeFilm.full, reduced: .reduced,
+                   clock: Binding(get: { film ?? .held(at: 0) }, set: { film = $0 })) { shots in
+            WelcomeStage(shots: shots).equatable()
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.05)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(WelcomeStage.spokenDescription)
+        .accessibilityAddTraits(.isImage)
+        .onAppear { if film == nil { film = .playing(since: Date()) } }
     }
 }
 
@@ -288,11 +284,9 @@ private struct TryItStep: View {
             .font(.system(size: 13, weight: .medium))
             .motion(.feedback, value: watcher.lastFunction)
 
-            Text("Also: double-tap the top-right corner to mute · swipe the bottom edge to skip songs · everything lives in the menu bar.")
+            Text("Everything lives in the menu bar.")
                 .font(.system(size: 11.5))
                 .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 420)
             Spacer()
         }
         .padding(.horizontal, 28)
@@ -328,9 +322,9 @@ struct TrackpadIllustration: View {
             let w = geo.size.width, h = geo.size.height
             ZStack {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color.primary.opacity(0.06))
+                    .fill(Theme.padFill)
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.18), lineWidth: 1.5)
+                    .strokeBorder(Theme.padLine, lineWidth: 1)
 
                 strip(left, x: 14, h: h)
                 strip(right, x: w - 14, h: h)
@@ -338,13 +332,19 @@ struct TrackpadIllustration: View {
                 if left != .off { finger(x: 14, h: h, startsUp: true) }
                 if right != .off { finger(x: w - 14, h: h, startsUp: false) }
 
-                // Quick-mute corner + media strip hints
-                Circle().strokeBorder(Color.red.opacity(0.6), lineWidth: 1.5)
-                    .frame(width: 14, height: 14)
-                    .position(x: w - 22, y: 20)
-                Capsule().fill(Color.pink.opacity(0.35))
-                    .frame(width: w * 0.45, height: 5)
-                    .position(x: w / 2, y: h - 10)
+                // The other places page one named, quieter: app switcher, songs, mute
+                Group {
+                    Capsule().fill(Theme.switchApps)
+                        .frame(width: w * 0.45, height: 5)
+                        .position(x: w / 2, y: 10)
+                    Capsule().fill(Theme.skipSongs)
+                        .frame(width: w * 0.45, height: 5)
+                        .position(x: w / 2, y: h - 10)
+                    Circle().strokeBorder(Theme.mute, lineWidth: 2)
+                        .frame(width: 14, height: 14)
+                        .position(x: w - 22, y: 20)
+                }
+                .opacity(0.4)
             }
         }
     }
@@ -396,8 +396,8 @@ private struct GlidingFingertip: View {
 private struct Fingertip: View {
     var body: some View {
         Circle()
-            .fill(Color.primary.opacity(0.22))
-            .overlay(Circle().strokeBorder(Color.primary.opacity(0.35), lineWidth: 1))
+            .fill(Theme.fingertip)
+            .overlay(Circle().strokeBorder(Theme.fingertipLine, lineWidth: 1))
             .frame(width: 22, height: 22)
     }
 }

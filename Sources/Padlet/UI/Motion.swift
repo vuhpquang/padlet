@@ -6,6 +6,7 @@
 //   Motion.perform(.layout) { expanded.toggle() }    instead of withAnimation
 //   .motion(.state, value: isOn)                     instead of .animation(_:value:)
 //   .motionPageTransition()                          instead of .transition
+//   MotionFilm(full:reduced:clock:) { picture in … } instead of TimelineView, for something that plays once
 //
 // MotionTests fails when a file other than this one animates by itself.
 
@@ -25,7 +26,7 @@ final class Motion: ObservableObject {
         case feedback    // a message or icon is replaced in place
         case level       // a meter grows or shrinks
         case selection   // the app switcher's highlight
-        case demo        // the fingertip gliding on the onboarding trackpad, forever
+        case demo        // the fingertip gliding on step 3's trackpad, forever
 
         var full: Animation {
             switch self {
@@ -134,5 +135,68 @@ private struct MotionStill: ViewModifier {
 
     func body(content: Content) -> some View {
         content.transaction { if motion.isReduced { $0.animation = nil } }
+    }
+}
+
+// MARK: - Films
+
+/// Something that plays once, written as values: what there is to draw at each moment.
+protocol MotionScript: Equatable {
+    associatedtype Picture
+    var duration: TimeInterval { get }
+    func picture(at time: TimeInterval) -> Picture
+    /// The moment in this script that belongs to `time` in `other`, when one takes over from the other.
+    func time(matching time: TimeInterval, in other: Self) -> TimeInterval
+}
+
+/// Where a film is. The view that shows the film owns it.
+enum MotionClock: Equatable {
+    case playing(since: Date)
+    case held(at: TimeInterval)
+    case ended
+
+    func time(at now: Date, of duration: TimeInterval) -> TimeInterval {
+        switch self {
+        case .playing(let start): return min(max(now.timeIntervalSince(start), 0), duration)
+        case .held(let time): return time
+        case .ended: return duration
+        }
+    }
+}
+
+/// Plays `full` once, or `reduced` (where nothing travels) with Reduce Motion, and rests on the last picture:
+/// at rest nothing ticks and nothing is drawn again. Switching the setting carries on from the same place.
+struct MotionFilm<Script: MotionScript, Content: View>: View {
+    let full: Script
+    let reduced: Script
+    @Binding var clock: MotionClock
+    @ViewBuilder let content: (Script.Picture) -> Content
+
+    @ObservedObject private var motion = Motion.shared
+
+    private var isPlaying: Bool {
+        if case .playing = clock { return true }
+        return false
+    }
+
+    private func script(reduced isReduced: Bool) -> Script { isReduced ? reduced : full }
+
+    var body: some View {
+        let script = script(reduced: motion.isReduced)
+        TimelineView(.animation(minimumInterval: nil, paused: !isPlaying)) { context in
+            content(script.picture(at: clock.time(at: context.date, of: script.duration)))
+        }
+        .onChange(of: motion.isReduced) { isReduced in
+            guard isPlaying else { return }
+            let now = Date(), before = self.script(reduced: !isReduced)
+            let place = self.script(reduced: isReduced).time(matching: clock.time(at: now, of: before.duration), in: before)
+            clock = .playing(since: now.addingTimeInterval(-place))
+        }
+        .task(id: clock) {
+            guard case .playing(let start) = clock else { return }
+            let left = script.duration - Date().timeIntervalSince(start)
+            if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000)) }
+            if !Task.isCancelled { clock = .ended }
+        }
     }
 }

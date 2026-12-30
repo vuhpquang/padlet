@@ -11,6 +11,16 @@ enum Theme {
     static let accentNS = NSColor(srgbRed: 0.36, green: 0.35, blue: 0.94, alpha: 1)
     static let panelWidth: CGFloat = 340
 
+    /// The trackpad drawn in the onboarding, and what its edges are for besides an `EdgeFunction`.
+    static let padFill = Color.primary.opacity(0.06)
+    static let padLine = Color.primary.opacity(0.18)
+    static let padWell = Color.primary.opacity(0.10)
+    static let fingertip = Color.primary.opacity(0.22)
+    static let fingertipLine = Color.primary.opacity(0.35)
+    static let switchApps = accent
+    static let skipSongs = Color(red: 1.0, green: 0.36, blue: 0.55)
+    static let mute = Color(red: 0.90, green: 0.28, blue: 0.30)
+
     static func color(for function: EdgeFunction) -> Color {
         switch function {
         case .off: return .secondary
