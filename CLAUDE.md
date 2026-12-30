@@ -155,6 +155,8 @@ It:
 6. Commits `release: vX.Y.Z`, tags it and pushes.
 7. Runs `gh release create` with the DMG.
 8. Regenerates `Casks/padlet.rb` in `vuhpquang/homebrew-tap` and pushes it.
+9. Deletes `build/` and `.build/` (keeps `.build/dmgbuild-venv`): the release is on GitHub, the next build starts
+   clean. Skipped with `PUBLISH=0`.
 
 Where to release depends on the network:
 - At home: the normal release above (push + GitHub release + tap), plus `INSTALL=1` to replace

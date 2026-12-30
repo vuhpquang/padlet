@@ -111,6 +111,16 @@ install_app() {
     return 0
 }
 
+# The published release lives on GitHub, so this Mac keeps neither the build nor its cache (the next build starts
+# clean). Never after PUBLISH=0: that build is uploaded later.
+# dmgbuild-venv stays: recreating it needs the network.
+clean_build() {
+    step "Removing the local build"
+    rm -rf build || true
+    [[ -d .build ]] && { find .build -mindepth 1 -maxdepth 1 ! -name dmgbuild-venv -exec rm -rf {} + || true; }
+    return 0
+}
+
 if [[ "$DRY_RUN" == "1" ]]; then
     # DRY_RUN=1 INSTALL=1 = preview: the owner tries this build in /Applications before deciding to release.
     if [[ "${INSTALL:-0}" == "1" ]]; then install_app; step "Preview installed (version bump reverted, nothing committed)."; fi
@@ -149,6 +159,7 @@ rm -rf "$TAP_DIR"
 fi
 
 if [[ "${INSTALL:-0}" == "1" ]]; then install_app; fi
+if [[ "$PUBLISH" == "1" ]]; then clean_build; fi
 
 step "Released Padlet $VERSION"
 if [[ "$PUBLISH" == "1" ]]; then
