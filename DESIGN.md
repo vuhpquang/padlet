@@ -5,7 +5,7 @@ appearance: light+dark
 tokens: Sources/Padlet/UI/Components.swift; Sources/Padlet/UI/Motion.swift; Vendor/app-shell/Sources/AppShellCore/ShellTokens.swift
 dials:
   variance: 2              # stock macOS: a Control Center–style list, grouped Settings forms
-  motion: 2                # short ease-out state changes (0.12–0.15 s); one choreographed piece, the welcome film
+  motion: 2                # short ease-out state changes (0.12–0.15 s); one choreographed piece, the welcome guide's trackpad
   density: 7               # a 340 pt menu bar panel packed with rows, sliders and pickers
 fonts: system
 accent: "#5C59F0"
@@ -22,8 +22,8 @@ each row a **coloured circular icon badge**, a medium-weight title, a one-line s
 a mini switch or compact menu picker on the right. The colour of a badge says what the control does
 (volume blue, brightness orange, Padlet's indigo for everything else); a badge that is off turns into
 a neutral grey circle. Settings is the opposite temperament: the stock app-shell window with grouped
-forms, no Padlet styling at all. The rest is small: a right-click quick menu, three onboarding pages (the
-first is a short film over one trackpad), and the top-edge app switcher strip on Liquid Glass.
+forms, no Padlet styling at all. The rest is small: a right-click quick menu, six onboarding pages (four
+of them steps over one trackpad), and the top-edge app switcher strip on Liquid Glass.
 
 Load-bearing ideas:
 
@@ -59,15 +59,15 @@ The token source is the `Theme` enum in `Sources/Padlet/UI/Components.swift`, pl
 | Spacing | literals: 16 pt panel side padding, 12 pt row icon gap, 40 pt sub-row indent | `PanelView`, `Components` (not tokens — see gaps) |
 | Radii | Card 14, levels/profile tiles 10–12, onboarding trackpads 22/18, quick menu 6; switcher derives cell radius from the outer one (concentric) | literals, all `.continuous` |
 | Fills | `Color.primary.opacity(0.05–0.09)` for neutral wells, borders `0.07` | literals |
-| Durations and curves | one per purpose: `page`, `layout`, `state`, `feedback`, `level`, `selection`, `demo`; the film's timing in one table | `Motion.Kind` (`UI/Motion.swift`), `WelcomeFilm.timing` |
+| Durations and curves | one per purpose: `page`, `layout`, `state`, `feedback`, `level`, `selection`, `demo`; the welcome steps' timing in one table | `Motion.Kind` (`UI/Motion.swift`), `WelcomeFilm.Timing` |
 
 ## 4. Typography
 
 System font throughout. The panel uses **fixed sizes** for density: titles 13 pt medium, subtitles and
 metadata 11 pt secondary, section headers 12 pt semibold secondary, sub-rows 12.5 pt, badge glyphs
 12.5 pt semibold; numbers (`54 %`, `1.5×`) use `.monospacedDigit()`. Settings pages use the form's
-default text styles. Onboarding titles use large bold system type: 34 pt headlines in the welcome film's
-close-ups with a 54 pt rounded number, 24 pt titles on its trackpad, 22–26 pt on steps 2 and 3.
+default text styles. Onboarding titles use large bold system type: 34 pt headlines in the welcome guide's
+close-ups with a 54 pt rounded number, 24 pt titles on its trackpad, 22–26 pt on pages 5 and 6.
 
 ## 5. Components
 
@@ -86,12 +86,14 @@ All in `Sources/Padlet/UI/Components.swift` unless noted.
 - Settings: app-shell `SettingsShell` with Padlet's pages as stock `Form`s
   (`UI/SettingsPages.swift`), then the shared Updates and About panes.
 - `AppSwitcher` (`UI/AppSwitcher.swift`) — a row of app icons with a selection cell and the app name.
-- Welcome film, onboarding page one: `WelcomeFilm` (pure values: what the camera, finger, numbers and words are at
-  any second), `WelcomeStage` (draws one such picture in a `Canvas`) and `MotionFilm` (runs the time).
-  Everything, the app icon and the words included, is printed on one trackpad and seen through one camera. It is
-  drawn again from shapes and type at each zoom, never scaled as a bitmap. The words are what Padlet does by
-  default, whatever this Mac is set to; step 3 shows the actual settings.
-- `TrackpadIllustration` — step 3's live trackpad, the same drawing without names.
+- Welcome guide, onboarding pages 1–4: `WelcomeFilm` (pure values: what the camera, finger, numbers and words are at
+  any moment of a step) and `WelcomeStage` (the same trackpad as Core Animation layers). Everything, the app icon and the
+  words included, is printed on one trackpad and seen through one camera. Bars, corners and fingertips are shapes. Words
+  are pictures made at the size they have when their step rests and set on whole pixels there, so what stands still is
+  sharp at 1x and 2x. The words are what Padlet does by default, whatever this Mac is set to; page 6 shows the actual settings.
+- Onboarding's bottom bar: Back on the left, the dots in the middle, Replay and Next on the right. Replay (icon and title,
+  a plain bordered button) is on every page with the trackpad, always there and always in the same place.
+- `TrackpadIllustration` — page 6's live trackpad, the same drawing without names.
 - `QuickMenuView` — right-click menu: header + one switch per family.
 
 ## 6. Layout and density
@@ -100,7 +102,7 @@ All in `Sources/Padlet/UI/Components.swift` unless noted.
   (`maxContentHeight`), footer (Settings, more menu, quit) under a divider.
 - Rows are tight (1 pt between title and subtitle, ~10 pt between rows); groups separated by a
   `Divider` and a section header. Disabled groups drop to 45 % opacity.
-- Onboarding: 560 × 470, the page runs up under the title bar. The film's two close-ups mirror each other: the edge
+- Onboarding: 560 × 470, the page runs up under the title bar. The two close-ups mirror each other: the edge
   160 pt from the window's side with the number in that column, icon and headline on the far side.
 - Settings window: 760 × 580 snapshot size, sidebar + grouped form; rows follow the system form.
 - Density 7 is the panel; Settings is system density.
@@ -120,30 +122,36 @@ follows macOS's Reduce Motion live. Views name what moves, never a duration or c
 
 | `Motion.Kind` | Used by | Normal | Reduce Motion |
 |---|---|---|---|
-| `page` | onboarding steps | slide + fade, 0.25 s | cross-fade in place, 0.15 s; the step dots jump |
+| `page` | onboarding pages 4 → 5 → 6 | slide + fade, 0.25 s | cross-fade in place, 0.15 s; the step dots jump |
 | `layout` | disclosures, panel pages | 0.15 s | instant |
 | `state` | badge fill | 0.15 s colour fade | the same fade (nothing moves) |
 | `feedback` | permission granted, "Nice! Volume 54%" | ease-out | 0.15 s fade |
 | `level` | the levels card's meters | 0.2 s | instant |
 | `selection` | app switcher highlight | 0.12 s | instant |
-| `demo` | fingertips on step 3's trackpad | glide, 1.4 s, endless | still, the slide drawn as fading prints |
+| `demo` | fingertips on page 6's trackpad | glide, 1.4 s, endless | still, the slide drawn as fading prints |
 
-**The welcome film** (`MotionFilm`) plays once when page one appears, 11 s, then rests on its last picture, where nothing
-ticks or redraws:
+**The welcome guide's trackpad** (`Motion.play`) moves only when it is asked: a press of Next plays one step, which then
+waits. Nothing moves on by itself, and at rest nothing ticks or redraws. Seconds from the press:
 
-| Seconds | Shows |
-|---|---|
-| 0–1.4 | the whole trackpad, bare, "Welcome to Padlet" |
-| 1.4–2.5 | zoom in to the right edge |
-| 2.5–5.4 | "Slide the edge. Volume follows.": a finger slides 22 → 86 % in 1.5 s, the number stands for 1.1 s |
-| 5.4–6.8 | across to the left edge, same zoom |
-| 6.8–9.4 | "Slide the left edge. Brightness follows.": 30 → 80 % in 1.3 s, stands for 1 s |
-| 9.4–11 | zoom out; top and bottom edges and the mute corner appear, then each name. Stays |
+| Step | What happens | Settles |
+|---|---|---|
+| 1 Welcome (when the window opens) | the trackpad comes a step closer, "Welcome to Padlet" 0.2–0.6 | 0.8 |
+| 2 Volume | zoom to the right edge 0–0.8, "Slide the edge. Volume follows." by 0.55, finger and number 22 → 86 % 0.6–1.7 | 1.7 |
+| 3 Brightness | across to the left edge 0–0.8, "Slide the left edge. Brightness follows." by 0.55, 30 → 80 % 0.6–1.7 | 1.7 |
+| 4 Every edge | zoom out 0–0.8, top, bottom and corner 0.3–0.6, title by 0.65, the names one by one 0.45–0.95 | 0.95 |
 
-The camera eases in and out, never overshoots, and every point of the trackpad moves in a straight line. Reduced, the same
-story is four stills (whole, right, left, overview; the slides drawn as fading prints) that cross-fade in
-0.35 s, 8 s in all, ending on the same picture. Switching the setting while it plays carries on at the same stop. Back from
-step 2 shows the last picture; the arrow bottom left plays it again.
+- The camera sets off at once (5 % of the way after 10 % of the time), is fastest after a third and lands softly. It
+  never overshoots, and every point of the trackpad moves in a straight line. What is over leaves in 0.2 s; the words come
+  while the camera still travels.
+- **Next in the middle of a step** goes on from the picture on screen at the speed the camera has: no jump, no stop, no wait.
+- **Back** travels to the step before in 0.5 s and finds it finished: number and names stand, no finger slides.
+- **Replay** plays that step only, from its start; the picture that was there fades out over the first 0.15 s.
+- **Reduce Motion:** the same steps as stills (the slides drawn as fading prints) that cross-fade in 0.35 s. Switching the
+  setting stays on the step.
+- The whole movement goes to the window server as keyframes. SwiftUI's `TimelineView` draws in the app, at most 120 times
+  a second: on the owner's 144 Hz display every fifth picture was shown twice (21–22 % of the frames came late at every
+  load measured), and a busy main thread added longer gaps. On layers it is 2–4 % on the same busy Mac, the same with the main
+  thread blocked for 100 ms twice a second. Judge smoothness by late frames and the longest gap, never by the median.
 
 The menu bar popover's own pop and resize follow the switch too (`Motion.drive`). A new animation picks a
 kind or adds one with its reduced form: nothing travels, grows or loops when reduced. `MotionTests` fails on any
@@ -186,11 +194,11 @@ swift build
 PADLET_SNAPSHOT=<dir> .build/debug/Padlet     # every screen, light + dark, then exits
 PADLET_REDUCE_MOTION=1 PADLET_SNAPSHOT=<dir> .build/debug/Padlet   # the same with Reduce Motion forced on (0 = off)
 PADLET_SWITCHER_DEMO=<dir> .build/debug/Padlet  # the live glass switcher (shows on screen briefly)
-PADLET_WELCOME_FILM=<dir> .build/debug/Padlet   # the welcome film playing in the real window, off screen: a PNG every 0.1 s
+PADLET_WELCOME_FILM=<dir> .build/debug/Padlet   # the welcome guide's steps 1–4 in the real window, off screen: a PNG every 0.1 s
 ```
 
 `PADLET_SNAPSHOT` writes `panel-{main,settings,profiles,profile}`, `quickmenu`,
-`onboarding-{0,1,2}` (0 = the film's last picture), `onboarding-0-{whole,right,left}`, `settings-{general,edges,gestures,profiles,profile,updates,about}` and
+`onboarding-{1-welcome,2-volume,3-brightness,4-overview,5-permission,6-ready}` (each step at rest), `settings-{general,edges,gestures,profiles,profile,updates,about}` and
 `switcher`, each `-light.png` / `-dark.png`. Glass renders as the material fallback offscreen. Never
 launch or replace `/Applications/Padlet.app` to check UI.
 
@@ -200,5 +208,6 @@ launch or replace `/Applications/Padlet.app` to check UI.
   `.opacity(0.0x)` fills, radii 6/10/12/14/18). Promote to `Theme` tokens when touching a view; don't
   add more literals.
 - Mini switches render grey in snapshots (inactive window); check accent tint on a live build.
-- Function colours are fixed sRGB values, not tuned per appearance or for Increase Contrast.
+- Function colours are fixed sRGB values, not tuned per appearance or for Increase Contrast. The accent as text
+  (Back, Swap Sides) is 2.6:1 on the dark window; 4.7:1 on the light one.
 - Empty states (no app profiles) not reviewed in this pass.

@@ -62,6 +62,51 @@ final class MotionTests: XCTestCase {
         XCTAssertTrue(popover.animates)
     }
 
+    // MARK: Layers
+
+    /// The whole movement is on the layer at once, and the layer itself already is where it ends.
+    func testPlayHandsTheWholeMovementOver() throws {
+        CATransaction.begin()   // a layer that is nowhere on screen loses its animations when the transaction ends
+        defer { CATransaction.commit() }
+        let layer = CALayer(), start = CACurrentMediaTime()
+        let tracks = [MotionTrack<Double>(layer: layer, key: "opacity") { 1 - $0 / 2 },
+                      MotionTrack<Double>(layer: layer, key: "position.x") { _ in 7 },
+                      MotionTrack<Double>(layer: layer, key: "name", isSwapped: true) { $0 < 0.5 ? "a" : "b" }]
+        Motion.play(tracks, from: start, for: 1) { $0 }
+
+        XCTAssertEqual(layer.opacity, 0.5)
+        XCTAssertEqual(layer.name, "b")
+        let glide = try XCTUnwrap(layer.animation(forKey: "opacity") as? CAKeyframeAnimation)
+        XCTAssertEqual(glide.values?.first as? Double, 1)
+        XCTAssertEqual(glide.values?.last as? Double, 0.5)
+        XCTAssertGreaterThan(glide.values?.count ?? 0, 100)
+        XCTAssertEqual(glide.beginTime, start, accuracy: 0.001)
+        XCTAssertEqual(glide.duration, 1)
+
+        XCTAssertEqual(layer.position.x, 7)
+        XCTAssertNil(layer.animation(forKey: "position.x"), "it doesn't change")
+
+        let swap = try XCTUnwrap(layer.animation(forKey: "name") as? CAKeyframeAnimation)
+        XCTAssertEqual(swap.calculationMode, .discrete)
+        XCTAssertEqual(swap.values as? [String], ["a", "b"])
+        XCTAssertEqual(swap.keyTimes, [0, 0.5, 1])
+    }
+
+    func testPlayReplacesWhatWasPlayingAndSkipsWhatIsOver() {
+        CATransaction.begin()
+        defer { CATransaction.commit() }
+        let layer = CALayer(), now = CACurrentMediaTime()
+        let track = [MotionTrack<Double>(layer: layer, key: "opacity") { $0 }]
+        Motion.play(track, from: now, for: 1) { $0 }
+        XCTAssertNotNil(layer.animation(forKey: "opacity"))
+        Motion.play(track, from: now, for: 0) { _ in 0.3 }
+        XCTAssertNil(layer.animation(forKey: "opacity"))
+        XCTAssertEqual(layer.opacity, 0.3)
+        Motion.play(track, from: now - 5, for: 1) { $0 }
+        XCTAssertNil(layer.animation(forKey: "opacity"))
+        XCTAssertEqual(layer.opacity, 1)
+    }
+
     // MARK: Nothing goes around it
 
     /// Ways to animate, or to read the setting, that belong in Motion.swift only.

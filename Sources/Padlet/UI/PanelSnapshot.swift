@@ -2,7 +2,7 @@
 // DEBUG-only developer hooks, driven by environment variables:
 //   PADLET_SNAPSHOT=/dir       render every screen (light + dark) to PNGs and quit
 //   PADLET_SWITCHER_DEMO=/dir  show the live app switcher (glass) light + dark, capture it, quit
-//   PADLET_WELCOME_FILM=/dir   play the welcome film in the real window, off screen, a PNG every 0.1 s, quit
+//   PADLET_WELCOME_FILM=/dir   the welcome guide's steps in the real window, off screen, a PNG every 0.1 s, quit
 //   PADLET_UPDATE_DRYRUN=1     check → download → verify → stage an update, no install
 
 #if DEBUG
@@ -28,7 +28,10 @@ enum PanelSnapshot {
             return true
         }
         if let dir = env["PADLET_WELCOME_FILM"] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { recordWelcomeFilm(into: URL(fileURLWithPath: dir)) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                recordWelcomeSteps(into: URL(fileURLWithPath: dir))
+                exit(0)
+            }
             return true
         }
         guard let dir = env["PADLET_SNAPSHOT"] else { return false }
@@ -62,15 +65,9 @@ enum PanelSnapshot {
                 render(PanelView(maxContentHeight: 2000), appearance: appearance,
                        to: dir.appendingPathComponent("panel-\(name)-\(mode).png"))
             }
-            for step in 0..<3 {
-                render(OnboardingView(finish: {}, step: step, film: .ended), appearance: appearance,
-                       to: dir.appendingPathComponent("onboarding-\(step)-\(mode).png"))
-            }
-            // Page one before it rests: the whole trackpad, and each close-up with its number standing still.
-            let film = Motion.shared.isReduced ? WelcomeFilm.reduced : .full
-            for (name, moment) in [("whole", 0.5), ("right", film.end(of: .right) - 0.3), ("left", film.end(of: .left) - 0.3)] {
-                render(OnboardingView(finish: {}, step: 0, film: .held(at: moment)), appearance: appearance,
-                       to: dir.appendingPathComponent("onboarding-0-\(name)-\(mode).png"))
+            for page in WelcomeGuide.Page.allCases {
+                render(OnboardingView(finish: {}, guide: .init(settledOn: page, reduced: Motion.shared.isReduced)), appearance: appearance,
+                       to: dir.appendingPathComponent("onboarding-\(page.rawValue + 1)-\(page)-\(mode).png"))
             }
             render(QuickMenuView(), appearance: appearance,
                    to: dir.appendingPathComponent("quickmenu-\(mode).png"))
@@ -91,29 +88,26 @@ enum PanelSnapshot {
         renderSwitcher(into: dir)
     }
 
-    /// The welcome film as it really plays, title bar included, in a window left off screen.
-    private static func recordWelcomeFilm(into dir: URL) {
-        let window = OnboardingWindowController(onFinish: {}).makeWindow()
-        window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
-        window.orderBack(nil)
-        guard let view = window.contentView?.superview else { exit(1) }
-        let start = Date(), length = (Motion.shared.isReduced ? WelcomeFilm.reduced : .full).duration + 0.6
-        var shots: [(TimeInterval, NSBitmapImageRep)] = []
-        // A timer, not a loop here: the film ends in a task, which needs the main queue free.
-        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
-            let time = -start.timeIntervalSinceNow
-            guard time > length else {
-                guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
-                view.cacheDisplay(in: view.bounds, to: rep)
-                shots.append((time, rep))
-                return
+    /// Each step of the welcome guide in its real window (title bar included, left off screen), a picture every 0.1 s.
+    private static func recordWelcomeSteps(into dir: URL) {
+        for (mode, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            for page in WelcomeGuide.Page.allCases {
+                guard let step = page.scene else { continue }
+                let play = WelcomeFilm.Movement(playing: step, from: step.opening)
+                for time in stride(from: 0, through: play.duration + 0.05, by: 0.1) {
+                    let controller = OnboardingWindowController(onFinish: {})
+                    let window = controller.makeWindow(guide: .init(holding: play.frame(at: time), on: page))
+                    window.appearance = NSAppearance(named: appearance)
+                    window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+                    window.orderBack(nil)
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+                    guard let view = window.contentView?.superview, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
+                    view.cacheDisplay(in: view.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?
+                        .write(to: dir.appendingPathComponent(String(format: "step-\(page.rawValue + 1)-\(mode)-%.1f.png", time)))
+                    window.orderOut(nil)
+                }
             }
-            for (time, rep) in shots {
-                try? rep.representation(using: .png, properties: [:])?
-                    .write(to: dir.appendingPathComponent(String(format: "film-%05.2f.png", time)))
-            }
-            print("film: \(shots.count) frames \(Int(view.bounds.width))×\(Int(view.bounds.height))")
-            exit(0)
         }
     }
 

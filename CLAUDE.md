@@ -9,14 +9,14 @@ Bundle ID `com.vuhpquang.padlet`, macOS 13+, universal binary.
 
 ```bash
 swift build                       # debug build
-swift test                        # unit tests: recognizers, actions, window geometry, settings, usage ids, motion, welcome film
+swift test                        # unit tests: recognizers, actions, window geometry, settings, usage ids, motion, welcome guide
 ./build.sh                        # release .app + styled DMG in build/
 scripts/release.sh X.Y.Z [notes.md]   # full release (see below)
 DRY_RUN=1 scripts/release.sh X.Y.Z    # build + verify only, reverts the version bump
 PADLET_SNAPSHOT=/tmp/shots .build/debug/Padlet   # render every screen (light+dark) to PNG
                                   # (+ PADLET_REDUCE_MOTION=1|0 forces Reduce Motion on/off, DEBUG only)
 PADLET_SWITCHER_DEMO=/tmp/shots .build/debug/Padlet  # show the live glass app switcher, capture it
-PADLET_WELCOME_FILM=/tmp/shots .build/debug/Padlet   # play the welcome film in the real window, off screen, a PNG every 0.1 s
+PADLET_WELCOME_FILM=/tmp/shots .build/debug/Padlet   # the welcome guide's steps 1–4 in the real window, off screen, a PNG every 0.1 s
 PADLET_UPDATE_DRYRUN=1 APPSHELL_PRETEND_VERSION=0.0.1 .build/debug/Padlet  # check → download → verify, no install
 log stream --predicate 'subsystem == "com.vuhpquang.padlet"'
 ```
@@ -59,10 +59,13 @@ Animate only through `UI/Motion.swift` (follows Reduce Motion); `MotionTests` fa
   Updates…" checks and opens Updates; "What's New in X" shows in the menus once after an update. While the window is open the app is `.regular`
   (Dock icon + `AppMenu`: About / Check for Updates / Settings ⌘,), then goes back to
   `.accessory`.
-- Onboarding (`UI/OnboardingView.swift`, first launch or "Welcome Guide…" in the menus): 1) a film over one
-  trackpad, 2) Accessibility, 3) try it. The film is `UI/WelcomeFilm.swift` (pure values per second, tested),
-  `UI/WelcomeStage.swift` (draws one) and `MotionFilm` in `UI/Motion.swift` (plays it once, or its still
-  version with Reduce Motion). Its words state the **defaults**: change a default in `EdgeSettings` and
+- Onboarding (`UI/OnboardingView.swift`, first launch or "Welcome Guide…" in the menus): six pages, one press of
+  Next each, nothing moves on by itself: 1–4) one trackpad (welcome, volume, brightness, all edges), each with
+  Replay, 5) Accessibility, 6) try it. `UI/WelcomeFilm.swift` has it all as pure, tested values: `WelcomeGuide` (the
+  pages), `Playback` (what Next, Back and Replay do to the picture on screen), `Movement` (a step per second).
+  `UI/WelcomeStage.swift` has the Core Animation layers and `Motion.play` hands each movement to the window server.
+  Don't draw it in a `TimelineView`/`Canvas` again: that runs in the app, at most 120 times a second, and stutters on a
+  144 Hz display (DESIGN.md §8). Its words state the **defaults**: change a default in `EdgeSettings` and
   `WelcomeFilmTests` says which word to change. Snapshots have no title bar; `PADLET_WELCOME_FILM` shows the real window.
 - Right-click quick menu (`App/MenuBarController.swift` + `UI/QuickMenuView.swift`).
 

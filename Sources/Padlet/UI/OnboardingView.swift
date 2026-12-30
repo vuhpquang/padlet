@@ -1,7 +1,7 @@
 // UI/OnboardingView.swift
-// First-launch welcome: 1) what Padlet does, a short film (`WelcomeFilm`, drawn by `WelcomeStage`)
-// 2) Accessibility permission (watched live, advances by itself once granted)  3) try an edge slide,
-// with a live readout.
+// First-launch welcome, one press of Next at a time (`WelcomeGuide`): 1–4) what Padlet does, on one trackpad
+// (`WelcomeFilm`, shown by `WelcomeStage`), each with Replay  5) Accessibility permission (watched live, advances
+// by itself once granted)  6) try an edge slide, with a live readout.
 
 import AppKit
 import Combine
@@ -24,8 +24,8 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
-    func makeWindow() -> NSWindow {
-        let view = OnboardingView { [weak self] in self?.close() }
+    func makeWindow(guide: WelcomeGuide = WelcomeGuide()) -> NSWindow {
+        let view = OnboardingView(finish: { [weak self] in self?.close() }, guide: guide)
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 470),
                          styleMask: [.titled, .closable, .fullSizeContentView],
                          backing: .buffered, defer: false)
@@ -57,36 +57,47 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
 
 struct OnboardingView: View {
     let finish: () -> Void
-    @State var step = 0
-    /// Page one's film; nil until the page appears and starts it.
-    @State var film: MotionClock?
+    @State var guide = WelcomeGuide()
+
+    @ObservedObject private var motion = Motion.shared
 
     var body: some View {
         VStack(spacing: 0) {
             Group {
-                switch step {
-                case 0: WelcomeStep(film: $film)
-                case 1: PermissionStep(onGranted: { advance(to: 2) })
-                default: TryItStep()
+                if let step = guide.page.scene {
+                    // One view for all its steps: the trackpad goes on from one to the next.
+                    WelcomeStage(film: guide.film, onVisible: begin)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(WelcomeStage.description(of: step))
+                        .accessibilityAddTraits(.isImage)
+                } else if guide.page == .permission {
+                    PermissionStep(onGranted: { if guide.page == .permission { next() } })
+                } else {
+                    TryItStep()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .motionPageTransition()
 
-            HStack {
-                if step > 0 {
-                    Button("Back") { advance(to: step - 1) }
+            HStack(spacing: 10) {
+                if guide.page != .welcome {
+                    Button("Back") { change { $0.back(at: $1, reduced: $2) } }
                         .buttonStyle(.borderless)
-                } else {
-                    playAgain
+                        .keyboardShortcut("[")
                 }
                 Spacer()
-                Button(step == 2 ? "Done" : "Continue") {
-                    if step == 2 { finish() } else { advance(to: step + 1) }
+                if guide.canReplay {
+                    Button { guide.replay(at: CACurrentMediaTime(), reduced: motion.isReduced) } label: {
+                        Label("Replay", systemImage: "arrow.counterclockwise")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .keyboardShortcut("r")
                 }
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                Button(guide.isLast ? "Done" : "Next") { if guide.isLast { finish() } else { next() } }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
             }
             .overlay(dots)
             .padding(.horizontal, 28)
@@ -98,64 +109,33 @@ struct OnboardingView: View {
             LinearGradient(colors: [Theme.accent.opacity(0.10), Color.clear],
                            startPoint: .top, endPoint: .center)
         )
+        .onChange(of: motion.isReduced) { guide.settle(at: CACurrentMediaTime(), reduced: $0) }
     }
 
     private var dots: some View {
         HStack(spacing: 7) {
-            ForEach(0..<3) { i in
+            ForEach(WelcomeGuide.Page.allCases, id: \.self) { page in
                 Capsule()
-                    .fill(i == step ? Theme.accent : Color.primary.opacity(0.15))
-                    .frame(width: i == step ? 18 : 7, height: 7)
+                    .fill(page == guide.page ? Theme.accent : Color.primary.opacity(0.15))
+                    .frame(width: page == guide.page ? 18 : 7, height: 7)
             }
         }
         .motionStillWhenReduced()   // they stretch and shift
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Step \(step + 1) of 3")
+        .accessibilityLabel("Step \(guide.page.rawValue + 1) of \(WelcomeGuide.Page.allCases.count)")
         .accessibilityAddTraits(.isStaticText)
     }
 
-    /// Only once the film rests: before that there is nothing to see again.
-    private var playAgain: some View {
-        let rests = film == .ended
-        return Button { film = .playing(since: Date()) } label: {
-            Image(systemName: "arrow.counterclockwise")
-                .font(.system(size: 13, weight: .medium))
-                .frame(width: 28, height: 28, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .help("Play again")
-        .accessibilityLabel("Play again")
-        .disabled(!rests)
-        .opacity(rests ? 1 : 0)
-        .accessibilityHidden(!rests)
-        .motion(.feedback, value: rests)
-    }
+    private func begin() { guide.begin(at: CACurrentMediaTime(), reduced: motion.isReduced) }
 
-    private func advance(to newStep: Int) {
-        if newStep == 0 { film = .ended }   // coming back: the whole picture at once, not the film again
-        Motion.perform(.page) { step = min(max(newStep, 0), 2) }
+    private func next() { change { $0.next(at: $1, reduced: $2) } }
+
+    private func change(_ action: (inout WelcomeGuide, TimeInterval, Bool) -> Void) {
+        Motion.perform(.page) { action(&guide, CACurrentMediaTime(), motion.isReduced) }
     }
 }
 
-// MARK: - Step 1: Welcome
-
-private struct WelcomeStep: View {
-    @Binding var film: MotionClock?
-
-    var body: some View {
-        MotionFilm(full: WelcomeFilm.full, reduced: .reduced,
-                   clock: Binding(get: { film ?? .held(at: 0) }, set: { film = $0 })) { shots in
-            WelcomeStage(shots: shots).equatable()
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(WelcomeStage.spokenDescription)
-        .accessibilityAddTraits(.isImage)
-        .onAppear { if film == nil { film = .playing(since: Date()) } }
-    }
-}
-
-// MARK: - Step 2: Permission
+// MARK: - Permission
 
 private struct PermissionStep: View {
     let onGranted: () -> Void
@@ -231,7 +211,7 @@ private struct StepLine: View {
     }
 }
 
-// MARK: - Step 3: Try it
+// MARK: - Try it
 
 private final class EdgeActivityWatcher: ObservableObject {
     @Published var lastFunction: EdgeFunction?
@@ -332,7 +312,7 @@ struct TrackpadIllustration: View {
                 if left != .off { finger(x: 14, h: h, startsUp: true) }
                 if right != .off { finger(x: w - 14, h: h, startsUp: false) }
 
-                // The other places page one named, quieter: app switcher, songs, mute
+                // The other places the guide named, quieter: app switcher, songs, mute
                 Group {
                     Capsule().fill(Theme.switchApps)
                         .frame(width: w * 0.45, height: 5)

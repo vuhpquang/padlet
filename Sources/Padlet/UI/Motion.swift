@@ -6,12 +6,13 @@
 //   Motion.perform(.layout) { expanded.toggle() }    instead of withAnimation
 //   .motion(.state, value: isOn)                     instead of .animation(_:value:)
 //   .motionPageTransition()                          instead of .transition
-//   MotionFilm(full:reduced:clock:) { picture in … } instead of TimelineView, for something that plays once
+//   Motion.play(tracks, from:for:) { time in … }     instead of TimelineView or CAAnimation, for layers
 //
 // MotionTests fails when a file other than this one animates by itself.
 
 import AppKit
 import Combine
+import QuartzCore
 import SwiftUI
 
 final class Motion: ObservableObject {
@@ -20,13 +21,13 @@ final class Motion: ObservableObject {
 
     /// What an animation is for; its duration and its reduced form live here, not in views.
     enum Kind: CaseIterable {
-        case page        // onboarding steps slide
+        case page        // onboarding pages slide
         case layout      // disclosures, panel pages: rows and the panel's height move
         case state       // a badge changes colour
         case feedback    // a message or icon is replaced in place
         case level       // a meter grows or shrinks
         case selection   // the app switcher's highlight
-        case demo        // the fingertip gliding on step 3's trackpad, forever
+        case demo        // the fingertip gliding on the last page's trackpad, forever
 
         var full: Animation {
             switch self {
@@ -138,65 +139,54 @@ private struct MotionStill: ViewModifier {
     }
 }
 
-// MARK: - Films
+// MARK: - Layers
 
-/// Something that plays once, written as values: what there is to draw at each moment.
-protocol MotionScript: Equatable {
-    associatedtype Picture
-    var duration: TimeInterval { get }
-    func picture(at time: TimeInterval) -> Picture
-    /// The moment in this script that belongs to `time` in `other`, when one takes over from the other.
-    func time(matching time: TimeInterval, in other: Self) -> TimeInterval
+/// One property of one layer, and what it is in a given picture.
+struct MotionTrack<Picture> {
+    let layer: CALayer
+    let key: String
+    /// Swapped from one value to the next (a layer's contents) instead of gliding between them.
+    var isSwapped = false
+    let value: (Picture) -> Any
 }
 
-/// Where a film is. The view that shows the film owns it.
-enum MotionClock: Equatable {
-    case playing(since: Date)
-    case held(at: TimeInterval)
-    case ended
+extension Motion {
 
-    func time(at now: Date, of duration: TimeInterval) -> TimeInterval {
-        switch self {
-        case .playing(let start): return min(max(now.timeIntervalSince(start), 0), duration)
-        case .held(let time): return time
-        case .ended: return duration
+    /// Plays `picture` over time on layers. The whole movement goes to the window server at once, which then draws
+    /// it at every refresh of the display by itself: nothing runs in the app, so a busy main thread can't hold it up.
+    /// (SwiftUI's TimelineView draws in the app and at most 120 times a second, which on a 144 Hz display shows
+    /// every fifth picture twice.) `start` is on `CACurrentMediaTime`'s clock; the layers stay on the last picture.
+    ///
+    /// Reduce Motion is the caller's: hand over pictures that only fade.
+    static func play<Picture>(_ tracks: [MotionTrack<Picture>], from start: TimeInterval, for duration: TimeInterval,
+                              picture: (TimeInterval) -> Picture) {
+        // Straight lines between points this close are a curve to the eye (off by less than a tenth of a point).
+        let isOver = duration <= 0 || CACurrentMediaTime() >= start + duration
+        let count = isOver ? 1 : Int((duration * 120).rounded(.up)) + 1
+        let pictures = isOver ? [picture(max(duration, 0))] : (0..<count).map { picture(duration * Double($0) / Double(count - 1)) }
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)   // layers animate every change by themselves otherwise
+        for track in tracks {
+            let values = pictures.map(track.value)
+            track.layer.removeAnimation(forKey: track.key)
+            track.layer.setValue(values[count - 1], forKeyPath: track.key)
+            guard values.contains(where: { !($0 as AnyObject).isEqual(values[0]) }) else { continue }
+
+            let animation = CAKeyframeAnimation(keyPath: track.key)
+            if track.isSwapped {
+                let changes = values.indices.filter { $0 == 0 || !(values[$0] as AnyObject).isEqual(values[$0 - 1]) }
+                animation.calculationMode = .discrete
+                animation.values = changes.map { values[$0] }
+                animation.keyTimes = (changes.map { Double($0) / Double(count - 1) } + [1]) as [NSNumber]
+            } else {
+                animation.values = values
+            }
+            animation.beginTime = track.layer.convertTime(start, from: nil)
+            animation.duration = duration
+            animation.fillMode = .backwards
+            track.layer.add(animation, forKey: track.key)
         }
-    }
-}
-
-/// Plays `full` once, or `reduced` (where nothing travels) with Reduce Motion, and rests on the last picture:
-/// at rest nothing ticks and nothing is drawn again. Switching the setting carries on from the same place.
-struct MotionFilm<Script: MotionScript, Content: View>: View {
-    let full: Script
-    let reduced: Script
-    @Binding var clock: MotionClock
-    @ViewBuilder let content: (Script.Picture) -> Content
-
-    @ObservedObject private var motion = Motion.shared
-
-    private var isPlaying: Bool {
-        if case .playing = clock { return true }
-        return false
-    }
-
-    private func script(reduced isReduced: Bool) -> Script { isReduced ? reduced : full }
-
-    var body: some View {
-        let script = script(reduced: motion.isReduced)
-        TimelineView(.animation(minimumInterval: nil, paused: !isPlaying)) { context in
-            content(script.picture(at: clock.time(at: context.date, of: script.duration)))
-        }
-        .onChange(of: motion.isReduced) { isReduced in
-            guard isPlaying else { return }
-            let now = Date(), before = self.script(reduced: !isReduced)
-            let place = self.script(reduced: isReduced).time(matching: clock.time(at: now, of: before.duration), in: before)
-            clock = .playing(since: now.addingTimeInterval(-place))
-        }
-        .task(id: clock) {
-            guard case .playing(let start) = clock else { return }
-            let left = script.duration - Date().timeIntervalSince(start)
-            if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000)) }
-            if !Task.isCancelled { clock = .ended }
-        }
+        CATransaction.commit()
     }
 }
