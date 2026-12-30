@@ -7,8 +7,8 @@
 # The fully qualified name matters: the official homebrew/cask already has an unrelated
 # "padlet" cask (padlet.com's desktop app).
 cask "padlet" do
-  version "2.7.1"
-  sha256 "ad6f44b72b7ab794150b501a4b6d596def912f0469e4b6a6b8cdd6e3f6bbb632"
+  version "2.8.0"
+  sha256 "4484a8d475e89e54c8c680a021f00705902e00aef575627a8583b529713fb465"
 
   url "https://github.com/vuhpquang/padlet/releases/download/v#{version}/Padlet.dmg"
   name "Padlet"
