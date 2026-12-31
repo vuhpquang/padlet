@@ -22,8 +22,8 @@ final class Motion: ObservableObject {
     /// What an animation is for; its duration and its reduced form live here, not in views.
     enum Kind: CaseIterable {
         case page        // onboarding pages slide
-        case layout      // disclosures, panel pages: rows and the panel's height move
-        case state       // a badge changes colour
+        case layout      // another zone or page in the panel: rows and its height change
+        case state       // a zone of the panel's trackpad changes colour
         case feedback    // a message or icon is replaced in place
         case level       // a meter grows or shrinks
         case selection   // the app switcher's highlight

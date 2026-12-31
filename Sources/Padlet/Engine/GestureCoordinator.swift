@@ -37,6 +37,16 @@ final class GestureCoordinator: DeviceMonitorDelegate {
 
     var isRunning: Bool { deviceMonitor.isRunning }
 
+    /// The engine should be listening, but this Mac has no trackpad it knows of. Main thread.
+    var isMissingTrackpad: Bool { wantsRunning && flags.value.masterEnabled && deviceMonitor.trackpads.isEmpty }
+
+    /// Looks for devices again, for a trackpad that was connected after the launch.
+    func restart() {
+        guard wantsRunning else { return }
+        stop()
+        start()
+    }
+
     private init() {
         deviceMonitor.delegate = self
 

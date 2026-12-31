@@ -115,6 +115,14 @@ final class AppSwitcher {
         return screens[i]
     }
 
+    /// Says when Liquid Glass was picked but can't be shown and blur is used instead.
+    static func backgroundNote(_ style: SwitcherBackgroundStyle) -> String? {
+        guard style == .liquidGlass else { return nil }
+        if #unavailable(macOS 26.0) { return "Liquid Glass needs macOS 26, so blur is used" }
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency { return "Reduce Transparency is on, so blur is used" }
+        return nil
+    }
+
     static func targetIndex(mouse: NSPoint, frames: [NSRect]) -> Int? {
         guard !frames.isEmpty else { return nil }
         if let i = frames.firstIndex(where: { NSMouseInRect(mouse, $0, false) }) { return i }

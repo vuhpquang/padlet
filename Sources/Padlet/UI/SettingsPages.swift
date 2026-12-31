@@ -99,7 +99,7 @@ struct EdgeSettingsPage: View {
                 } header: {
                     Text("Top edge")
                 } footer: {
-                    if let note = switcherBackgroundNote { Text(note).frame(maxWidth: .infinity, alignment: .leading) }
+                    if let note = AppSwitcher.backgroundNote(prefs.edge.switcherBackground) { Text(note).frame(maxWidth: .infinity, alignment: .leading) }
                 }
                 Section("Corners and bottom edge") {
                     Toggle(isOn: $prefs.edge.quickMute) {
@@ -175,16 +175,6 @@ struct EdgeSettingsPage: View {
             }
         }
     }
-
-    /// Says when Liquid Glass can't be shown and blur is used instead.
-    private var switcherBackgroundNote: String? {
-        guard prefs.edge.switcherBackground == .liquidGlass else { return nil }
-        if #unavailable(macOS 26.0) { return "Liquid Glass needs macOS 26, so blur is used" }
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
-            return "Reduce Transparency is on, so blur is used"
-        }
-        return nil
-    }
 }
 
 // MARK: - Gestures
@@ -217,15 +207,7 @@ struct GestureSettingsPage: View {
     }
 
     private func familyBinding(_ family: GestureFamily) -> Binding<Bool> {
-        switch family {
-        case .threeFinger: return $prefs.flags.threeFinger
-        case .fourFinger: return $prefs.flags.fourFinger
-        case .fiveFinger: return $prefs.flags.fiveFinger
-        case .cornerForceClick: return $prefs.flags.cornerForceClick
-        case .topEdge: return $prefs.flags.topEdge
-        case .twoFingerEdgeSwipe: return $prefs.flags.twoFingerEdgeSwipe
-        case .threeFingerEdgeSwipe: return $prefs.flags.threeFingerEdgeSwipe
-        }
+        Binding(get: { prefs.flags.isEnabled(family) }, set: { prefs.flags.setEnabled(family, $0) })
     }
 }
 

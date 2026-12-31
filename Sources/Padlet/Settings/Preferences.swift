@@ -59,6 +59,18 @@ struct FeatureFlags: Codable, Equatable {
         case .threeFingerEdgeSwipe: return threeFingerEdgeSwipe
         }
     }
+
+    mutating func setEnabled(_ family: GestureFamily, _ on: Bool) {
+        switch family {
+        case .threeFinger: threeFinger = on
+        case .fourFinger: fourFinger = on
+        case .fiveFinger: fiveFinger = on
+        case .cornerForceClick: cornerForceClick = on
+        case .topEdge: topEdge = on
+        case .twoFingerEdgeSwipe: twoFingerEdgeSwipe = on
+        case .threeFingerEdgeSwipe: threeFingerEdgeSwipe = on
+        }
+    }
 }
 
 // MARK: - EdgeFunction
@@ -201,7 +213,7 @@ enum HapticStrength: Int, Codable, CaseIterable, Identifiable {
 enum AppearanceMode: String, Codable, CaseIterable, Identifiable {
     case system, light, dark
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    var title: String { self == .system ? "Auto" : rawValue.capitalized }
 }
 
 struct GeneralSettings: Codable, Equatable {

@@ -65,11 +65,12 @@ gesture on or off from any app.
 **Comfort** — freeze the pointer while sliding, ignore edge touches right after typing,
 lower-25%-only mode, require Fn/⌥, adjustable edge width and sensitivity, palm rejection.
 
-**Everything else** — master on/off switch, Light / Dark / System appearance, Open at Login
+**Everything else** — master on/off switch, Light / Dark / Auto appearance, Open at Login
 (on by default), and automatic updates from GitHub Releases.
 
-**Where things are** — left-click the menu bar icon for the quick panel, right-click for quick
-switches. **Settings…** (⌘,) opens the full Settings window. While it is open, Padlet has a
+**Where things are** — left-click the menu bar icon: the panel is a drawing of your trackpad, with
+the live volume and brightness in its edges. Click an edge, a corner or the fingers in the middle to
+set what it does (arrow keys work too). Right-click the icon for quick switches. **Settings…** (⌘,) opens the full Settings window. While it is open, Padlet has a
 Dock icon and a menu bar, where **Padlet → About Padlet** opens the About & Updates page (version,
 author, update check and update settings).
 
@@ -152,7 +153,7 @@ Sources/Padlet/
   System/       volume, brightness, media keys, native OSD, trackpad haptics
   Settings/     Preferences (+ migration from Mac Shortcuts), gesture mapping
   Update/       GitHub Releases updater, launch at login
-  UI/           panel, onboarding, quick menu, menu bar icon, shared components
+  UI/           panel (a trackpad map and its zones), onboarding, quick menu, menu bar icon, shared components
 Tests/PadletTests/
 ```
 

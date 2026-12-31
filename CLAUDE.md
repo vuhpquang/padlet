@@ -9,12 +9,14 @@ Bundle ID `com.vuhpquang.padlet`, macOS 13+, universal binary.
 
 ```bash
 swift build                       # debug build
-swift test                        # unit tests: recognizers, actions, window geometry, settings, usage ids, motion, welcome guide
+swift test                        # unit tests: recognizers, actions, window geometry, settings, usage ids, motion, welcome guide, the panel's trackpad
 ./build.sh                        # release .app + styled DMG in build/
 scripts/release.sh X.Y.Z [notes.md]   # full release (see below)
 DRY_RUN=1 scripts/release.sh X.Y.Z    # build + verify only, reverts the version bump
 PADLET_SNAPSHOT=/tmp/shots .build/debug/Padlet   # render every screen (light+dark) to PNG
                                   # (+ PADLET_REDUCE_MOTION=1|0 forces Reduce Motion on/off, DEBUG only)
+                                  # (+ PADLET_SNAPSHOT_ONLY=panel-left: only the pictures with that in their name)
+PADLET_PANEL_DEMO=/tmp/shots .build/debug/Padlet     # the panel in a real popover at its own size, a few seconds on screen
 PADLET_SWITCHER_DEMO=/tmp/shots .build/debug/Padlet  # show the live glass app switcher, capture it
 PADLET_WELCOME_FILM=/tmp/shots .build/debug/Padlet   # the welcome guide's steps 1–4 in the real window, off screen, a PNG every 0.1 s
 PADLET_UPDATE_DRYRUN=1 APPSHELL_PRETEND_VERSION=0.0.1 .build/debug/Padlet  # check → download → verify, no install
@@ -50,12 +52,17 @@ Asked for but not started: `docs/backlog.md`.
 Design system: `DESIGN.md` (look, tokens, components, render recipe, known gaps). Read it before UI work.
 Animate only through `UI/Motion.swift` (follows Reduce Motion); `MotionTests` fails on anything else.
 
-- Menu bar panel (`UI/PanelView.swift`, left click): quick controls in Padlet's own card style
-  (`EdgeControlsSection`, `GesturesSection`, `EdgeBehaviorSection`, `GeneralSection`,
-  `UpdatesSection`, `ProfilesPage`, `ProfileDetailPage`).
+- Menu bar panel (`UI/PanelView.swift`, left click): **a drawn trackpad is the menu**. `UI/TrackpadZones.swift` (pure, tested)
+  says what each zone does now, which gesture families are set in it and where it lies; `UI/TrackpadMap.swift` draws it;
+  `UI/ZoneControls.swift` has the picked zone's controls; `UI/PanelPages.swift` the Settings and App Profiles pages;
+  `UI/PanelControls.swift` the rows and cards; `UI/PanelState.swift` the page, the picked zone (remembered) and the live values.
+  Where things are: Slides, swap, haptics, sensitivity, width and the switch for all edge controls → left / right; app switcher
+  and top edge swipe → top; media strip, its directions, double-tap → bottom; mute and corner force click → corners; three to five
+  finger taps and two / three-finger edge swipes → fingers, by number of fingers. Welcome Guide, Settings window, Accessibility
+  Settings, What's New, About → "…". Levels are published apart (`EdgeLevels`): don't observe them from the whole panel.
 - Settings window (`UI/SettingsWindow.swift`, `AppWindows`): app-shell's `SettingsShell` with Padlet's
   pages (General, Edge Controls, Gestures, App Profiles) as stock grouped forms in `UI/SettingsPages.swift`
-  — they edit the same `Preferences` fields as the panel sections, so a new setting goes in both —
+  — they edit the same `Preferences` fields as the panel, so a new setting goes in both —
   then the shared Updates and About panes. "About Padlet" everywhere opens the About pane; "Check for
   Updates…" checks and opens Updates; "What's New in X" shows in the menus once after an update. While the window is open the app is `.regular`
   (Dock icon + `AppMenu`: About / Check for Updates / Settings ⌘,), then goes back to
@@ -72,7 +79,7 @@ Animate only through `UI/Motion.swift` (follows Reduce Motion); `MotionTests` fa
 
 ## Top-edge app switcher
 
-The switcher is an Edge Controls setting (`EdgeSettings.topAppSwitcher`, row in `EdgeControlsSection`),
+The switcher is an Edge Controls setting (`EdgeSettings.topAppSwitcher`, panel: the top zone),
 independent of the Top Edge Swipe family flag (`EdgeRecognizerConfig.appSwitcher` = edgeControls && setting).
 Sideways travel of `switcherCommit` on the top strip emits `switcherBegan` at once (pins the
 pointer, snapshots apps, nothing shown). The first `switcherMoved(offset)` shows the strip: right
@@ -80,7 +87,7 @@ away when Top Edge Swipe is off, after `topSwipeMaxDuration` when it is on, so a
 still fire the mapped slot on lift (`switcherEnded(commit: false)` + `topSwipe`). One app per `switcherStep`.
 `UI/AppSwitcher.swift` shows the panel; its background is a setting
 (`EdgeSettings.switcherBackground`: Liquid Glass, the default, or Blur = `.regularMaterial`; glass
-falls back to blur before macOS 26 or with Reduce Transparency; picker under the App Switcher row) with apps from
+falls back to blur before macOS 26 or with Reduce Transparency; "Background" under App switcher) with apps from
 `FrontmostAppTracker.switcherApps()` (frontmost, then MRU, then other Dock apps); offset wraps.
 It appears on one display only: the one under the pointer (nearest one if the pointer is off every
 display; `AppSwitcher.targetIndex`). The panel is thrown away on

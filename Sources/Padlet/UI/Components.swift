@@ -1,70 +1,9 @@
 // UI/Components.swift
-// Shared look & building blocks for the panel, quick menu and onboarding.
+// The app icon, the action pickers with their extra input, and app lookup. Tokens are in UI/Theme.swift,
+// the panel's rows in UI/PanelControls.swift.
 
 import AppKit
 import SwiftUI
-
-// MARK: - Theme
-
-enum Theme {
-    static let accent = Color(red: 0.36, green: 0.35, blue: 0.94)
-    static let accentNS = NSColor(srgbRed: 0.36, green: 0.35, blue: 0.94, alpha: 1)
-    static let panelWidth: CGFloat = 340
-
-    /// The trackpad drawn in the onboarding, and what its edges are for besides an `EdgeFunction`.
-    static let padFill = Color.primary.opacity(0.06)
-    static let padLine = Color.primary.opacity(0.18)
-    static let padWell = Color.primary.opacity(0.10)
-    static let fingertip = Color.primary.opacity(0.22)
-    static let fingertipLine = Color.primary.opacity(0.35)
-    static let switchApps = accent
-    static let skipSongs = Color(red: 1.0, green: 0.36, blue: 0.55)
-    static let mute = Color(red: 0.90, green: 0.28, blue: 0.30)
-
-    static func color(for function: EdgeFunction) -> Color {
-        switch function {
-        case .off: return .secondary
-        case .volume: return Color(red: 0.19, green: 0.65, blue: 1.0)
-        case .brightness: return Color(red: 1.0, green: 0.62, blue: 0.04)
-        case .keyboardBacklight: return Color(red: 0.69, green: 0.45, blue: 1.0)
-        case .scroll: return Color(red: 0.2, green: 0.78, blue: 0.55)
-        case .zoom: return Color(red: 1.0, green: 0.36, blue: 0.55)
-        }
-    }
-
-    static func symbol(for family: GestureFamily) -> String {
-        switch family {
-        case .threeFinger: return "hand.raised.fingers.spread.fill"
-        case .fourFinger: return "hand.raised.fill"
-        case .fiveFinger: return "hand.wave.fill"
-        case .cornerForceClick: return "square.dashed.inset.filled"
-        case .topEdge: return "arrow.left.and.right.square.fill"
-        case .twoFingerEdgeSwipe: return "2.circle.fill"
-        case .threeFingerEdgeSwipe: return "3.circle.fill"
-        }
-    }
-
-    static func title(for family: GestureFamily) -> String {
-        switch family {
-        case .threeFinger: return "Three-Finger Tap / Click"
-        case .fourFinger: return "Four-Finger Tap / Click"
-        case .fiveFinger: return "Five-Finger Tap / Click"
-        case .cornerForceClick: return "Corner Force Click"
-        case .topEdge: return "Top Edge Swipe"
-        case .twoFingerEdgeSwipe: return "Two-Finger Edge Swipe"
-        case .threeFingerEdgeSwipe: return "Three-Finger Edge Swipe"
-        }
-    }
-
-    static func subtitle(for family: GestureFamily) -> String {
-        switch family {
-        case .threeFinger, .fourFinger, .fiveFinger: return "Quick tap, or hold for a click"
-        case .cornerForceClick: return "Press hard in a trackpad corner"
-        case .topEdge: return "Flick along the top edge"
-        case .twoFingerEdgeSwipe, .threeFingerEdgeSwipe: return "Start at an edge, swipe inward"
-        }
-    }
-}
 
 // MARK: - App icon
 
@@ -93,175 +32,6 @@ extension NSImage {
     }
 }
 
-// MARK: - Building blocks
-
-struct IconBadge: View {
-    let symbol: String
-    let active: Bool
-    var tinted = true
-    var color: Color = Theme.accent
-
-    var body: some View {
-        let filled = active && tinted
-        ZStack {
-            Circle().fill(filled ? color : Color.primary.opacity(0.09))
-            Image(systemName: symbol)
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundColor(filled ? .white : .primary.opacity(0.75))
-        }
-        .frame(width: 28, height: 28)
-        .motion(.state, value: filled)
-    }
-}
-
-struct SwitchToggle: View {
-    @Binding var isOn: Bool
-
-    var body: some View {
-        Toggle("", isOn: $isOn)
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-    }
-}
-
-struct SectionHeader: View {
-    let title: String
-    var isOn: Binding<Bool>?
-
-    init(_ title: String, isOn: Binding<Bool>? = nil) {
-        self.title = title
-        self.isOn = isOn
-    }
-
-    var body: some View {
-        HStack {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(.secondary)
-            Spacer()
-            if let isOn = isOn { SwitchToggle(isOn: isOn) }
-        }
-        .padding(.top, 2)
-    }
-}
-
-struct SettingRow<Trailing: View>: View {
-    let icon: String
-    let title: String
-    let subtitle: String?
-    let active: Bool
-    var tinted = true
-    var color: Color = Theme.accent
-    var expanded: Binding<Bool>? = nil
-    @ViewBuilder let trailing: () -> Trailing
-
-    var body: some View {
-        HStack(spacing: 12) {
-            IconBadge(symbol: icon, active: active, tinted: tinted, color: color)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
-                    Text(title).font(.system(size: 13, weight: .medium))
-                    if let expanded = expanded {
-                        DisclosureChevron(expanded: expanded)
-                    }
-                }
-                if let subtitle = subtitle, !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(.system(size: 11))
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-            }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if let expanded = expanded {
-                    Motion.perform(.layout) { expanded.wrappedValue.toggle() }
-                }
-            }
-            Spacer(minLength: 8)
-            trailing()
-        }
-    }
-}
-
-struct DisclosureChevron: View {
-    @Binding var expanded: Bool
-
-    var body: some View {
-        Button {
-            Motion.perform(.layout) { expanded.toggle() }
-        } label: {
-            Image(systemName: "chevron.down")
-                .font(.system(size: 9, weight: .bold))
-                .foregroundColor(.secondary)
-                .rotationEffect(.degrees(expanded ? 180 : 0))
-                .padding(3)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-struct SubRow<Trailing: View>: View {
-    let title: String
-    let subtitle: String?
-    @ViewBuilder let trailing: () -> Trailing
-
-    var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 12.5))
-                if let subtitle = subtitle {
-                    Text(subtitle).font(.system(size: 11)).foregroundColor(.secondary)
-                }
-            }
-            Spacer()
-            trailing()
-        }
-        .padding(.leading, 40)
-    }
-}
-
-struct SliderRow: View {
-    let icon: String
-    let title: String
-    @Binding var value: Double
-    let range: ClosedRange<Double>
-    let label: String
-
-    var body: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 12) {
-                IconBadge(symbol: icon, active: false, tinted: false)
-                Text(title).font(.system(size: 13, weight: .medium))
-                Spacer()
-                Text(label)
-                    .font(.system(size: 12, weight: .medium))
-                    .monospacedDigit()
-                    .foregroundColor(.secondary)
-            }
-            Slider(value: $value, in: range)
-                .controlSize(.small)
-                .padding(.leading, 40)
-        }
-    }
-}
-
-/// A rounded, softly filled container.
-struct Card<Content: View>: View {
-    var padding: CGFloat = 10
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        content()
-            .padding(padding)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.055)))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.07)))
-    }
-}
-
 // MARK: - Action pickers
 
 /// The picker's rows: None, built-ins grouped by category, then the custom actions.
@@ -281,71 +51,76 @@ struct ActionMenuItems: View {
     }
 }
 
-/// A gesture label with a compact action picker; extra input (key / app / shortcut) appears below.
+/// A gesture and what it does; extra input (key / app / shortcut) appears below, in the same row.
 struct ActionPickerRow: View {
-    let label: String
+    let title: String
     @Binding var action: GestureAction
-    var pickerWidth: CGFloat = 170
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 4) {
-            HStack {
-                Text(label)
-                    .font(.system(size: 12.5))
-                    .foregroundColor(.secondary)
-                Spacer()
-                Picker("", selection: Binding(
-                    get: { action.pickerValue },
-                    set: { action = action.replacing(withPicked: $0) })) {
-                    ActionMenuItems()
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .controlSize(.small)
-                .frame(width: pickerWidth)
+        ActionRowFrame(title: title) {
+            Picker(title, selection: Binding(
+                get: { action.pickerValue },
+                set: { action = action.replacing(withPicked: $0) })) {
+                ActionMenuItems()
             }
-            ActionDetailField(action: $action)
+        } detail: {
+            if action.hasDetailField { ActionDetailField(action: $action) }
         }
     }
 }
 
 /// Picker that can also say "use the default" (for app profiles).
 struct OverridePickerRow: View {
-    let label: String
+    let title: String
     let defaultAction: GestureAction
     @Binding var override: GestureAction?
-    var pickerWidth: CGFloat = 170
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 4) {
-            HStack {
-                Text(label)
-                    .font(.system(size: 12.5))
-                    .foregroundColor(override == nil ? .secondary : .primary)
-                Spacer()
-                Picker("", selection: Binding<GestureAction>(
-                    get: { override?.pickerValue ?? Self.useDefault },
-                    set: { picked in
-                        guard picked != Self.useDefault else { override = nil; return }
-                        override = (override ?? picked).replacing(withPicked: picked)
-                    })) {
-                    Text("Default (\(defaultAction.summary))").tag(Self.useDefault)
-                    Divider()
-                    ActionMenuItems()
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .controlSize(.small)
-                .frame(width: pickerWidth)
+        ActionRowFrame(title: title, quiet: override == nil) {
+            Picker(title, selection: Binding<GestureAction>(
+                get: { override?.pickerValue ?? Self.useDefault },
+                set: { picked in
+                    guard picked != Self.useDefault else { override = nil; return }
+                    override = (override ?? picked).replacing(withPicked: picked)
+                })) {
+                Text("Default (\(defaultAction.summary))").tag(Self.useDefault)
+                Divider()
+                ActionMenuItems()
             }
-            if override != nil {
-                ActionDetailField(action: Binding(get: { override ?? .none }, set: { override = $0 }))
+        } detail: {
+            if let override, override.hasDetailField {
+                ActionDetailField(action: Binding(get: { self.override ?? .none }, set: { self.override = $0 }))
             }
         }
     }
 
     /// Sentinel tag for "use the default" (an empty shortcut name never reaches storage).
     private static let useDefault = GestureAction.runShortcut(name: "\u{0}default")
+}
+
+private struct ActionRowFrame<Choice: View, Detail: View>: View {
+    let title: String
+    var quiet = false
+    @ViewBuilder let choice: () -> Choice
+    @ViewBuilder let detail: () -> Detail
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: Theme.Space.s) {
+            HStack(spacing: Theme.Space.s) {
+                RowTitle(title, quiet: quiet)
+                Spacer(minLength: Theme.Space.s)
+                choice()
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .controlSize(.small)
+                    .frame(width: Theme.Size.picker)
+            }
+            detail()
+        }
+        .padding(.leading, Theme.Space.m)
+        .padding(.vertical, Theme.Space.s)
+        .rowFrame()
+    }
 }
 
 /// The extra input for Keyboard Shortcut…, Open App… and Run Shortcut… actions.
@@ -364,33 +139,26 @@ struct ActionDetailField: View {
             TextField("https://… or app:// link", text: Binding(get: { url }, set: { action = .openURL(url: $0) }))
                 .textFieldStyle(.roundedBorder)
                 .controlSize(.small)
-                .frame(width: 220)
+                .frame(width: Theme.Size.field)
         case .pasteText(let text):
             TextField("Text to paste", text: Binding(get: { text }, set: { action = .pasteText(text: $0) }),
                       axis: .vertical)
                 .lineLimit(1...4)
                 .textFieldStyle(.roundedBorder)
                 .controlSize(.small)
-                .frame(width: 220)
+                .frame(width: Theme.Size.field)
         case .runCommand(let command):
-            VStack(alignment: .trailing, spacing: 2) {
-                TextField("open -a Notes", text: Binding(get: { command }, set: { action = .runCommand(command: $0) }))
-                    .font(.system(size: 11, design: .monospaced))
-                    .textFieldStyle(.roundedBorder)
-                    .controlSize(.small)
-                    .frame(width: 220)
-                Text("Runs with zsh in your home folder")
-                    .font(.system(size: 10))
-                    .foregroundColor(.secondary)
-            }
+            TextField("open -a Notes", text: Binding(get: { command }, set: { action = .runCommand(command: $0) }))
+                .font(.subheadline.monospaced())
+                .textFieldStyle(.roundedBorder)
+                .controlSize(.small)
+                .frame(width: Theme.Size.field)
+                .help("Runs with zsh in your home folder")
         case .builtin(.toggleDoNotDisturb):
-            HStack(spacing: 4) {
-                Text("Uses the “\(DoNotDisturb.shortcutName)” shortcut")
-                    .font(.system(size: 10.5))
-                    .foregroundColor(.secondary)
+            HStack(spacing: Theme.Space.s) {
+                InfoButton(text: "Uses the “\(DoNotDisturb.shortcutName)” shortcut")
                 Button("Set Up\u{2026}") { DoNotDisturb.showSetupHelp() }
-                    .buttonStyle(.link)
-                    .font(.system(size: 10.5))
+                    .controlSize(.small)
             }
         default:
             EmptyView()
@@ -436,8 +204,8 @@ struct TypedShortcutField: View {
                 .help("Modifiers: cmd, shift, opt, ctrl (or ⌘⇧⌥⌃). Keys: a letter, F1–F20, left, space, return, esc…")
             if invalid {
                 Text("Not a shortcut. Try cmd+shift+4")
-                    .font(.system(size: 10))
-                    .foregroundColor(.red)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.warning)
             }
         }
     }
@@ -465,9 +233,7 @@ struct KeyComboRecorder: View {
                 recording ? stop() : start()
             } label: {
                 Text(recording ? "Type a shortcut\u{2026}" : combo?.display ?? placeholder)
-                    .font(.system(size: 12, weight: combo == nil || recording ? .regular : .semibold,
-                                  design: combo == nil || recording ? .default : .rounded))
-                    .frame(minWidth: 110)
+                    .fontWeight(combo == nil || recording ? .regular : .semibold)
             }
             .controlSize(.small)
             .tint(recording ? Theme.accent : nil)
