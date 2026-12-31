@@ -16,6 +16,7 @@ DRY_RUN=1 scripts/release.sh X.Y.Z    # build + verify only, reverts the version
 PADLET_SNAPSHOT=/tmp/shots .build/debug/Padlet   # render every screen (light+dark) to PNG
                                   # (+ PADLET_REDUCE_MOTION=1|0 forces Reduce Motion on/off, DEBUG only)
                                   # (+ PADLET_SNAPSHOT_ONLY=panel-left: only the pictures with that in their name)
+                                  # (+ PADLET_SNAPSHOT_SCALE=2: as on a Retina screen, for the portfolio)
 PADLET_PANEL_DEMO=/tmp/shots .build/debug/Padlet     # the panel in a real popover at its own size, a few seconds on screen
 PADLET_SWITCHER_DEMO=/tmp/shots .build/debug/Padlet  # show the live glass app switcher, capture it
 PADLET_WELCOME_FILM=/tmp/shots .build/debug/Padlet   # the welcome guide's steps 1–4 in the real window, off screen, a PNG every 0.1 s

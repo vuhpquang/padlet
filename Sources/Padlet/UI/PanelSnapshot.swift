@@ -315,16 +315,29 @@ enum PanelSnapshot {
         hosting.frame = NSRect(origin: .zero, size: size)
         RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         hosting.layoutSubtreeIfNeeded()
-        guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return }
+        guard let rep = bitmap(for: hosting) else { return }
         hosting.cacheDisplay(in: hosting.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: url)
         print("snapshot: \(url.lastPathComponent) \(Int(size.width))×\(Int(size.height))")
+    }
+
+    /// `PADLET_SNAPSHOT_SCALE=2` draws as on a Retina screen, whatever the screen is; without it, as the screen would.
+    private static let scale = ProcessInfo.processInfo.environment["PADLET_SNAPSHOT_SCALE"].flatMap(Double.init).flatMap { $0 > 0 ? CGFloat($0) : nil }
+
+    private static func bitmap(for view: NSView) -> NSBitmapImageRep? {
+        guard let scale else { return view.bitmapImageRepForCachingDisplay(in: view.bounds) }
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(view.bounds.width * scale), pixelsHigh: Int(view.bounds.height * scale),
+                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                   bytesPerRow: 0, bitsPerPixel: 0)?.retagging(with: .sRGB)
+        rep?.size = view.bounds.size
+        return rep
     }
 
     /// Controls draw their colours only in the key window; this one always says it is.
     private final class KeyLookingWindow: NSWindow {
         override var isKeyWindow: Bool { true }
         override var isMainWindow: Bool { true }
+        override var backingScaleFactor: CGFloat { PanelSnapshot.scale ?? super.backingScaleFactor }
         @objc(_hasActiveAppearance) var hasActiveAppearance: Bool { true }
         @objc(_hasKeyAppearance) var hasKeyAppearance: Bool { true }
         @objc(_hasActiveControls) var hasActiveControls: Bool { true }
