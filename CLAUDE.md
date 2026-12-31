@@ -46,6 +46,7 @@ Homebrew cask source.
 
 ## UI surfaces
 
+Asked for but not started: `docs/backlog.md`.
 Design system: `DESIGN.md` (look, tokens, components, render recipe, known gaps). Read it before UI work.
 Animate only through `UI/Motion.swift` (follows Reduce Motion); `MotionTests` fails on anything else.
 
