@@ -14,4 +14,5 @@ the main page and the Settings page behind the gear.
   away, and what stays only in the window.
 - The right-click menu (`UI/QuickMenuView.swift`) belongs to the same look.
 - `DESIGN.md` → Known gaps lists what to settle at the same time: literals instead of tokens, the accent as text at 2.6:1 in dark.
-- A redesign: three directions on a canvas first (`design-directions`), light and dark. Update `DESIGN.md` with the one that is picked.
+- Three directions, main and Settings page, light and dark, are on the canvas https://claude.ai/artifact/DdyQ7dRNXHXNsNh1E8258n, page Padlet (proposed: A, the
+  trackpad is the menu). Build the one the owner picks and update `DESIGN.md` with it.
